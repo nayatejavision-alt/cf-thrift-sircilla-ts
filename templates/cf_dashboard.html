@@ -4,62 +4,163 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CF డాష్‌బోర్డ్ - {{ cf_name }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
     <style>
+        :root {
+            --primary-emerald: #064e3b;
+            --secondary-teal: #0f766e;
+            --surface-bg: #f1f5f9;
+            --card-border: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Noto Sans Telugu', 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--surface-bg);
+            color: #0f172a;
+        }
+
+        .navbar-custom {
+            background: #0f172a;
+            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.15);
+        }
+
+        .cf-info-card {
+            background: linear-gradient(135deg, var(--primary-emerald) 0%, var(--secondary-teal) 100%);
+            color: #ffffff;
+            border-radius: 18px;
+            box-shadow: 0 10px 25px rgba(6, 78, 59, 0.18);
+        }
+
+        .stat-pill {
+            background: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 14px;
+            padding: 12px 8px;
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .stat-pill:hover {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .dashboard-card {
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+
         .section-card {
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 18px;
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 20px;
             margin-bottom: 20px;
             background-color: #f8fafc;
         }
+
         .section-header {
-            font-size: 1rem;
+            font-size: 1.02rem;
             font-weight: 700;
-            padding-bottom: 8px;
-            margin-bottom: 14px;
-            border-bottom: 2px solid #cbd5e1;
+            padding-bottom: 10px;
+            margin-bottom: 16px;
+            border-bottom: 2px solid #e2e8f0;
             display: flex;
             align-items: center;
             gap: 8px;
         }
-        .dmy-group { display: flex; align-items: center; gap: 6px; }
-        .dmy-input { text-align: center; }
-        .dmy-day, .dmy-month { max-width: 68px; }
-        .dmy-year { max-width: 95px; }
-        .scan-btn { white-space: nowrap; font-weight: 600; }
-        .candidate-chip { cursor: pointer; font-size: 1rem; padding: 8px 14px; letter-spacing: 0.5px; }
-        .cf-info-card {
-            background: linear-gradient(135deg, #064e3b 0%, #0f766e 100%);
-            color: #fff;
-            border-radius: 16px;
+
+        .dmy-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
-        .table-wrap { max-height: 480px; overflow: auto; }
+
+        .dmy-input {
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .dmy-day, .dmy-month {
+            max-width: 68px;
+        }
+
+        .dmy-year {
+            max-width: 96px;
+        }
+
+        .scan-btn {
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        .candidate-chip {
+            cursor: pointer;
+            font-size: 0.98rem;
+            padding: 7px 14px;
+            letter-spacing: 0.5px;
+            border-radius: 999px;
+        }
+
+        .table-wrap {
+            max-height: 490px;
+            overflow: auto;
+            border-radius: 12px;
+        }
+
+        .table thead th {
+            background-color: #1e293b;
+            color: #ffffff;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .toast-container-custom {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1090;
+        }
     </style>
 </head>
-<body class="bg-light">
-    <nav class="navbar navbar-dark bg-dark px-4">
-        <span class="navbar-brand fw-bold">🏛️ CF పోర్టల్ - స్వాగతం, {{ cf_name }}</span>
+<body>
+    <!-- Top Navigation -->
+    <nav class="navbar navbar-dark navbar-custom px-3 px-md-4 py-2">
+        <span class="navbar-brand fw-bold mb-0">🏛️ CF పోర్టల్ <span class="fw-normal text-white-50 d-none d-sm-inline">| స్వాగతం, {{ cf_name }}</span></span>
         <div class="d-flex gap-2">
-            <a href="/" class="btn btn-outline-info btn-sm fw-bold">🏠 హోమ్</a>
-            <button class="btn btn-outline-light btn-sm fw-bold" onclick="cfLogout()">లాగౌట్</button>
+            <a href="/" class="btn btn-outline-info btn-sm fw-bold px-3">🏠 హోమ్</a>
+            <button type="button" class="btn btn-outline-light btn-sm fw-bold px-3" onclick="cfLogout()">లాగౌట్</button>
         </div>
     </nav>
 
-    <div class="container my-4" style="max-width: 1180px;">
+    <!-- Toast Notification -->
+    <div class="toast-container-custom">
+        <div id="liveToast" class="toast align-items-center text-bg-dark border-0 shadow-lg rounded-3" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body fw-semibold" id="liveToastBody">సందేశం</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container my-4" style="max-width: 1200px;">
         <!-- 0. CF స్వంత వివరాలు & పరిధి కార్డ్ -->
-        <div class="cf-info-card shadow-sm p-4 mb-4">
+        <div class="cf-info-card p-4 mb-4">
             <div class="row g-3 align-items-center">
-                <div class="col-md-7">
-                    <div class="small text-emerald-200 fw-semibold">
+                <div class="col-lg-7">
+                    <div class="small text-white-50 fw-semibold mb-1">
                         👨‍💼 Community Facilitator Profile
                         {% if has_full_control %}
                             <span class="badge bg-warning text-dark ms-2">👑 Full Control</span>
                         {% endif %}
                     </div>
-                    <h3 class="fw-bold mb-1">{{ cf_name }}</h3>
-                    <div class="small mb-2">
+                    <h3 class="fw-bold mb-2">{{ cf_name }}</h3>
+                    <div class="small mb-1">
                         <strong>🏦 కేటాయించిన బ్యాంకులు:</strong>
                         {% if has_full_control %}
                             అన్ని బ్యాంకులు (Full Access)
@@ -69,7 +170,7 @@
                             అన్ని బ్యాంకులు
                         {% endif %}
                     </div>
-                    <div class="small">
+                    <div class="small text-white-75">
                         <strong>🏛️ వార్డులు:</strong>
                         {% if allotted_wards %}
                             Ward {{ allotted_wards | join(', Ward ') }}
@@ -77,28 +178,28 @@
                             -
                         {% endif %}
                         {% if allotted_areas %}
-                            | <strong>ఏరియాలు:</strong> {{ allotted_areas[:5] | join(', ') }}
+                            <span class="mx-1">|</span><strong>ఏరియాలు:</strong> {{ allotted_areas[:5] | join(', ') }}
                         {% endif %}
                     </div>
                 </div>
-                <div class="col-md-5">
+                <div class="col-lg-5">
                     <div class="row g-2 text-center">
                         <div class="col-4">
-                            <div class="bg-yellow bg-opacity-15 rounded-3 p-2">
-                                <div class="small">మొత్తం</div>
-                                <div class="fs-5 fw-bold" id="cf_stat_total">0</div>
+                            <div class="stat-pill">
+                                <div class="small text-white-75">మొత్తం</div>
+                                <div class="fs-4 fw-bold" id="cf_stat_total">0</div>
                             </div>
                         </div>
                         <div class="col-4">
-                            <div class="bg-red bg-opacity-15 rounded-3 p-2">
-                                <div class="small">సవరణ/పెండింగ్</div>
-                                <div class="fs-5 fw-bold text-warning" id="cf_stat_pending">0</div>
+                            <div class="stat-pill">
+                                <div class="small text-white-75">సవరణ/పెండింగ్</div>
+                                <div class="fs-4 fw-bold text-warning" id="cf_stat_pending">0</div>
                             </div>
                         </div>
                         <div class="col-4">
-                            <div class="bg-blue bg-opacity-15 rounded-3 p-2">
-                                <div class="small">పూర్తయినవి</div>
-                                <div class="fs-5 fw-bold text-info" id="cf_stat_done">0</div>
+                            <div class="stat-pill">
+                                <div class="small text-white-75">పూర్తయినవి</div>
+                                <div class="fs-4 fw-bold text-info" id="cf_stat_done">0</div>
                             </div>
                         </div>
                     </div>
@@ -107,17 +208,17 @@
         </div>
 
         <!-- 1. CF కు సంబంధించిన లబ్ధిదారుల జాబితా + తక్షణ సవరణ + తెలుగు WhatsApp / SMS -->
-        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+        <div class="dashboard-card p-4 mb-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
-                    <h4 class="fw-bold text-dark mb-0">👥 {{ cf_name }} లబ్ధిదారుల జాబితా (Live View, Edit & Telugu WhatsApp/SMS)</h4>
-                    <small class="text-muted">లబ్ధిదారుడు అడిగితే వెంటనే WhatsApp/SMS పంపండి; వివరాలలో లోపాలుంటే ఇక్కడే మార్చి సేవ్ చేయండి.</small>
+                    <h4 class="fw-bold text-dark mb-1">👥 {{ cf_name }} లబ్ధిదారుల జాబితా</h4>
+                    <small class="text-muted">వివరాలలో మార్పులు ఉంటే ఇక్కడే సవరించి సేవ్ చేయండి; లబ్ధిదారులకు వెంటనే తెలుగులో WhatsApp/SMS పంపండి.</small>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
                     {% if has_full_control %}
-                    <select id="cf_owner_filter" class="form-select form-select-sm" style="width: 175px;" onchange="loadMyCfBeneficiaries()">
+                    <select id="cf_owner_filter" class="form-select form-select-sm" style="width: 180px;" onchange="loadMyCfBeneficiaries()">
                         <option value="ALL">అన్ని CF లు (All CFs)</option>
-                        <option value="MINE">నావి మాత్రమే ({{ cf_name }})</option>
+                        <option value="MINE" selected>నావి మాత్రమే ({{ cf_name }})</option>
                         {% if all_cf_names %}
                             {% for c_item in all_cf_names %}
                             <option value="{{ c_item }}">{{ c_item }}</option>
@@ -125,12 +226,12 @@
                         {% endif %}
                     </select>
                     {% endif %}
-                    <select id="cf_month_filter" class="form-select form-select-sm" style="width: 165px;" onchange="loadMyCfBeneficiaries()">
+                    <select id="cf_month_filter" class="form-select form-select-sm" style="width: 170px;" onchange="loadMyCfBeneficiaries()">
                         {% for m_num, m_name in months.items() %}
                         <option value="{{ m_num }}">Month {{ m_num }} ({{ m_name }})</option>
                         {% endfor %}
                     </select>
-                    <select id="cf_bank_filter" class="form-select form-select-sm" style="width: 210px;" onchange="loadMyCfBeneficiaries()">
+                    <select id="cf_bank_filter" class="form-select form-select-sm" style="width: 215px;" onchange="loadMyCfBeneficiaries()">
                         <option value="ALL">అన్ని బ్యాంకులు (All)</option>
                         {% for b in allotted_banks %}
                         <option value="{{ b }}">{{ b }}</option>
@@ -157,14 +258,14 @@
 
             <div id="cf_list_status_msg" class="small text-muted mb-2">🔄 మీ లబ్ధిదారుల జాబితా లోడ్ అవుతోంది...</div>
 
-            <div class="table-wrap border rounded-3">
-                <table class="table table-bordered table-hover table-sm align-middle mb-0" style="font-size: 0.82rem;">
-                    <thead class="table-dark sticky-top">
+            <div class="table-wrap border">
+                <table class="table table-bordered table-hover table-sm align-middle mb-0" style="font-size: 0.83rem;">
+                    <thead class="sticky-top">
                         <tr>
                             <th>#</th>
                             <th>లబ్ధిదారుడి పేరు (Edit)</th>
                             <th>మొబైల్ (10 అంకెలు)</th>
-                            <th>బ్యాంక్ & అకౌంట్</th>
+                            <th>బ్యాంక్ &amp; అకౌంట్</th>
                             <th>RD-1 (Edit)</th>
                             <th>RD-2 (Edit)</th>
                             <th>సేవ్</th>
@@ -172,7 +273,7 @@
                         </tr>
                     </thead>
                     <tbody id="cf_beneficiaries_tbody">
-                        <tr><td colspan="8" class="text-center py-3 text-muted">లోడ్ అవుతోంది...</td></tr>
+                        <tr><td colspan="8" class="text-center py-4 text-muted">లోడ్ అవుతోంది...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -180,10 +281,10 @@
 
         <!-- Bulk Insert / Update into NEW THRIFT DATA (కేవలం Full Control CF లకు మాత్రమే) -->
         {% if has_full_control %}
-        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4 border-start border-4 border-primary">
-            <h4 class="fw-bold text-primary mb-1">📤 Bulk Upload into NEW THRIFT DATA (Aadhaar Key)</h4>
+        <div class="dashboard-card p-4 mb-4 border-start border-4 border-primary">
+            <h4 class="fw-bold text-primary mb-1">📤 Bulk Upload into NEW THRIFT DATA</h4>
             <p class="text-muted small mb-3">
-                <strong>Aadhar Number</strong> కీ ఆధారంగా కొత్త రికార్డ్‌లను ఇన్సర్ట్ చేస్తుంది; <strong>CF</strong> మరియు <strong>Bank FILE NAME / IFSC</strong> ఆటోమేటిక్‌గా సెట్ అవుతాయి. ఇదివరకు ఉన్న రికార్డ్‌లను ఇన్సర్ట్ చేయకుండా ఆపి, వాటిని Excel గా డౌన్‌లోడ్ చేసుకునే అవకాశం ఇస్తుంది.
+                <strong>Aadhar Number</strong> కీ ఆధారంగా కొత్త రికార్డ్‌లను ఇన్సర్ట్ చేస్తుంది; <strong>CF</strong> మరియు <strong>Bank FILE NAME / IFSC</strong> ఆటోమేటిక్‌గా సెట్ అవుతాయి. ఇదివరకు ఉన్న రికార్డ్‌లను Excel గా డౌన్‌లోడ్ చేసుకునే సదుపాయం కూడా ఉంది.
             </p>
 
             <div class="row g-2 mb-3">
@@ -217,10 +318,10 @@
         {% endif %}
 
         <!-- 2. Bulk WhatsApp & SMS Telugu Message Link Generator Tool -->
-        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4 border-start border-4 border-success">
-            <h4 class="fw-bold text-success mb-1">📱 Bulk WhatsApp & SMS Telugu Message Link Generator</h4>
+        <div class="dashboard-card p-4 mb-4 border-start border-4 border-success">
+            <h4 class="fw-bold text-success mb-1">📱 Bulk WhatsApp &amp; SMS Telugu Message Link Generator</h4>
             <p class="text-muted small mb-3">
-                మీ వద్ద ఉన్న ఏదైనా Excel లేదా CSV ఫైల్ అప్‌లోడ్ చేసి, ప్రతి లబ్ధిదారుడికి తెలుగులో WhatsApp (<code>api.whatsapp.com/send</code>) మరియు SMS లింకులతో కూడిన ఎక్సెల్ రిపోర్ట్ పొందండి.
+                Excel లేదా CSV ఫైల్ అప్‌లోడ్ చేసి, ప్రతి లబ్ధిదారుడికి తెలుగులో WhatsApp మరియు SMS లింకులతో కూడిన Excel రిపోర్ట్ పొందండి.
             </p>
             <form action="/cf/generate-whatsapp-links-excel" method="POST" enctype="multipart/form-data">
                 <div class="row g-2 mb-3">
@@ -268,18 +369,18 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label small fw-bold">కస్టమ్ తెలుగు టెంప్లేట్ (ఖాళీగా ఉంచితే స్టాండర్డ్ తెలుగు మెసేజ్ వస్తుంది; టాగ్స్: <code>{name}</code>, <code>{bank}</code>, <code>{acc}</code>, <code>{rd1}</code>, <code>{rd2}</code>, <code>{balance}</code>, <code>{month}</code>):</label>
+                    <label class="form-label small fw-bold">కస్టమ్ తెలుగు టెంప్లేట్ (టాగ్స్: <code>{name}</code>, <code>{bank}</code>, <code>{acc}</code>, <code>{rd1}</code>, <code>{rd2}</code>, <code>{balance}</code>, <code>{month}</code>):</label>
                     <input type="text" name="wa_custom_template" class="form-control form-control-sm" placeholder="నమస్కారం {name} గారు, మీ RD-1: {rd1} వివరాలు అప్‌డేట్ అయ్యాయి.">
                 </div>
 
                 <button type="submit" class="btn btn-success fw-bold px-4">
-                    📥 Telugu WhatsApp & SMS Links Excel డౌన్‌లోడ్ చేయండి
+                    📥 Telugu WhatsApp &amp; SMS Links Excel డౌన్‌లోడ్ చేయండి
                 </button>
             </form>
         </div>
 
         <!-- 3. నెలవారీ రిపోర్ట్ డౌన్‌లోడ్ -->
-        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+        <div class="dashboard-card p-4 mb-4">
             <h4 class="fw-bold text-secondary mb-3 text-center">📥 మీ నెలవారీ రిపోర్ట్‌ని డౌన్‌లోడ్ చేసుకోండి</h4>
             <form method="POST">
                 <div class="mb-3">
@@ -292,12 +393,12 @@
                 </div>
                 <div class="row g-2">
                     <div class="col-md-6">
-                        <button type="submit" formaction="/cf/download-report" class="btn btn-primary w-100 py-3 fw-bold shadow-sm">
+                        <button type="submit" formaction="/cf/download-report" class="btn btn-primary w-100 py-3 fw-bold">
                             📊 ఏరియా/నేమ్ వైజ్ రిపోర్ట్
                         </button>
                     </div>
                     <div class="col-md-6">
-                        <button type="submit" formaction="/cf/download-report-allotted-bank" class="btn btn-success w-100 py-3 fw-bold shadow-sm">
+                        <button type="submit" formaction="/cf/download-report-allotted-bank" class="btn btn-success w-100 py-3 fw-bold">
                             🏦 బ్యాంక్ అలొకేషన్ వైజ్ రిపోర్ట్
                         </button>
                     </div>
@@ -306,29 +407,29 @@
         </div>
 
         <!-- 4. సెర్చ్ & AI స్కాన్ ఫారమ్ ఎంట్రీ -->
-        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-            <h4 class="fw-bold text-secondary mb-3 text-center">🔍 లబ్ధిదారుల సెర్చ్ & డేటా ఎంట్రీ</h4>
+        <div class="dashboard-card p-4 mb-4">
+            <h4 class="fw-bold text-secondary mb-3 text-center">🔍 లబ్ధిదారుల సెర్చ్ &amp; డేటా ఎంట్రీ</h4>
             <div class="mb-3">
                 <label class="form-label fw-semibold">బ్యాంక్ ఫైల్ పేరు ఎంచుకోండి (File Name):</label>
-                <select id="file_name_select" class="form-select form-select-lg mb-3" onchange="onFileNameChanged()">
+                <select id="file_name_select" class="form-select form-select-lg" onchange="onFileNameChanged()">
                     <option value="">-- ఫైల్ పేరును ఎంచుకోండి --</option>
                 </select>
             </div>
             <div class="input-group mb-2">
-                <input type="text" id="search_aadhar" class="form-control form-control-lg" placeholder="12 అంకెల నంబర్ ఎంటర్ చేయండి..." maxlength="12" oninput="handleSearchAadharManualInput(this)" onkeypress="if(event.key === 'Enter') searchAadhar();">
+                <input type="text" id="search_aadhar" class="form-control form-control-lg" placeholder="12 అంకెల నంబర్ ఎంటర్ చేయండి..." maxlength="12" oninput="handleSearchAadharManualInput(this)" onkeypress="if(event.key === 'Enter') searchAadhar()">
                 <button class="btn btn-success px-3 fw-bold" type="button" onclick="triggerCameraScan('search_aadhar', 'Aadhar Number')">✨ AI స్కాన్</button>
-                <button class="btn btn-primary px-4 fw-bold" onclick="searchAadhar()">సెర్చ్ చేయి</button>
+                <button class="btn btn-primary px-4 fw-bold" type="button" onclick="searchAadhar()">సెర్చ్ చేయి</button>
             </div>
         </div>
 
-        <div id="form_container" class="card border-0 shadow-sm rounded-4 p-4 bg-white" style="display: none;">
+        <div id="form_container" class="dashboard-card p-4" style="display: none;">
             <h5 id="form_title" class="fw-bold mb-3 text-primary"></h5>
             <form id="dynamic_beneficiary_form">
                 <input type="hidden" id="action_type">
                 <input type="hidden" id="row_index">
                 <div id="form_fields_grid"></div>
                 <div class="text-center mt-4">
-                    <button type="button" class="btn btn-success px-5 py-2 fw-bold shadow-sm" onclick="saveBeneficiaryData()">సేవ్ / అప్‌డేట్ చేయి</button>
+                    <button type="button" class="btn btn-success px-5 py-2 fw-bold" onclick="saveBeneficiaryData()">సేవ్ / అప్‌డేట్ చేయి</button>
                 </div>
             </form>
         </div>
@@ -336,9 +437,10 @@
 
     <input type="file" id="ocr_camera_input" accept="image/*" capture="environment" style="display: none;" onchange="handleCapturedImage(event)">
 
+    <!-- OCR Preview Modal -->
     <div class="modal fade" id="ocrSelectModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content rounded-4">
+            <div class="modal-content rounded-4 border-0 shadow">
                 <div class="modal-header">
                     <h5 class="modal-title fw-bold" id="ocrModalTitle">✨ AI స్కాన్ ప్రివ్యూ</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -383,6 +485,7 @@
         let fileIfscMap = {};
         let activeScanTarget = { element: null, fieldName: '' };
         let ocrModalInstance = null;
+        let toastInstance = null;
         let isProgrammaticValueSet = false;
         let pendingScannedDetails = null;
         let pendingScannedAddress = null;
@@ -390,12 +493,41 @@
 
         const SCANNABLE_FIELDS = ['Aadhar Number', 'Bank Account Number', 'Contact Number', 'Nominee Aadhar'];
         const KNOWN_DISTRICTS = ['RAJANNA SIRCILLA', 'HYDERABAD', 'KARIMNAGAR', 'WARANGAL', 'NIZAMABAD', 'KHAMMAM', 'NALGONDA', 'MEDAK', 'ADILABAD', 'MAHABUBNAGAR', 'RANGAREDDY', 'SANGAREDDY', 'SIDDIPET', 'JAGTIAL', 'PEDDAPALLI', 'KAMARREDDY'];
-        const KNOWN_MANDALS = ['SIRCILLA', 'YELLAREDDIPET', 'MUSTABAD', 'GAMBHIRAOPET', 'VEERANAPET', 'ELLANTHAKUNTA', 'BOINPALLE', 'THANGALLAPALLY', 'CHANDURTHY', 'RUDRANGI', 'MEERPET'];
+        const MANDALS_BY_DISTRICT = {
+            'RAJANNA SIRCILLA': ['SIRCILLA', 'YELLAREDDIPET', 'MUSTABAD', 'GAMBHIRAOPET', 'VEERANAPET', 'ELLANTHAKUNTA', 'BOINPALLE', 'THANGALLAPALLY', 'CHANDURTHY', 'RUDRANGI', 'MEERPET']
+        };
+        const KNOWN_MANDALS = Object.values(MANDALS_BY_DISTRICT).flat();
         const STATE_AND_JUNK_WORDS = ['TELANGANA', 'ANDHRA PRADESH', 'INDIA', 'ADDRESS', 'TO', 'C/O', 'S/O', 'D/O', 'W/O', 'PRINT DATE', 'UIDAI', 'PIN', 'PINCODE', 'DIST', 'MANDAL', 'VILLAGE'];
+
+        function showToast(message) {
+            const bodyEl = document.getElementById('liveToastBody');
+            if (bodyEl) bodyEl.textContent = message;
+            if (toastInstance) {
+                toastInstance.show();
+            } else {
+                alert(message);
+            }
+        }
+
+        function escAttr(s) {
+            return String(s ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function jsArg(val) {
+            return JSON.stringify(val ?? '');
+        }
 
         window.addEventListener('DOMContentLoaded', async () => {
             const ocrEl = document.getElementById('ocrSelectModal');
             if (ocrEl && window.bootstrap) ocrModalInstance = new bootstrap.Modal(ocrEl);
+
+            const toastEl = document.getElementById('liveToast');
+            if (toastEl && window.bootstrap) toastInstance = new bootstrap.Toast(toastEl, { delay: 3200 });
 
             loadMyCfBeneficiaries();
 
@@ -409,14 +541,14 @@
                     const hasFullCtrl = {{ 'true' if has_full_control else 'false' }};
                     const existingBankOpts = new Set(Array.from(bankFilterSelect.options).map(o => o.value));
 
-                    data.file_names.forEach(name => {
-                        let opt = document.createElement('option');
+                    (data.file_names || []).forEach(name => {
+                        const opt = document.createElement('option');
                         opt.value = name;
                         opt.textContent = name;
                         select.appendChild(opt);
 
                         if (hasFullCtrl && !existingBankOpts.has(name)) {
-                            let bOpt = document.createElement('option');
+                            const bOpt = document.createElement('option');
                             bOpt.value = name;
                             bOpt.textContent = name;
                             bankFilterSelect.appendChild(bOpt);
@@ -424,7 +556,9 @@
                         }
                     });
                 }
-            } catch (e) {}
+            } catch (e) {
+                console.warn('Bank files load skipped:', e);
+            }
         });
 
         async function loadMyCfBeneficiaries() {
@@ -440,7 +574,7 @@
                 if (data.status === 'success') {
                     cfAllRecords = data.data || [];
                     const total = cfAllRecords.length;
-                    const done = cfAllRecords.filter(r => r.is_complete).length;
+                    const done = cfAllRecords.filter(r => Boolean(r.is_complete)).length;
                     const issues = total - done;
                     document.getElementById('cf_stat_total').textContent = total;
                     document.getElementById('cf_stat_done').textContent = done;
@@ -455,16 +589,17 @@
             }
         }
 
-        function escAttr(s) {
-            return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        function findRecordByRowIndex(rowIdx) {
+            return cfAllRecords.find(x => String(x.row_index) === String(rowIdx)) || {};
         }
 
         function buildLiveTeluguWaLink(rowIdx) {
-            const name = (document.getElementById(`cf_name_${rowIdx}`)?.value || '').trim() || 'లబ్ధిదారులారా';
-            const phoneRaw = (document.getElementById(`cf_phone_${rowIdx}`)?.value || '').trim();
-            const rd1 = (document.getElementById(`cf_rd1_${rowIdx}`)?.value || '').trim() || 'పెండింగ్';
-            const rd2 = (document.getElementById(`cf_rd2_${rowIdx}`)?.value || '').trim() || '-';
-            const rec = cfAllRecords.find(x => x.row_index === rowIdx) || {};
+            const domKey = encodeURIComponent(String(rowIdx));
+            const name = (document.getElementById(`cf_name_${domKey}`)?.value || '').trim() || 'లబ్ధిదారులారా';
+            const phoneRaw = (document.getElementById(`cf_phone_${domKey}`)?.value || '').trim();
+            const rd1 = (document.getElementById(`cf_rd1_${domKey}`)?.value || '').trim() || 'పెండింగ్';
+            const rd2 = (document.getElementById(`cf_rd2_${domKey}`)?.value || '').trim() || '-';
+            const rec = findRecordByRowIndex(rowIdx);
             const bank = rec.bank_name || '-';
             const acc = rec.bank_acc || '-';
             const bal = rec.balance || '-';
@@ -474,7 +609,7 @@
             if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
             else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
             if (digits.length !== 10) {
-                alert('దయచేసి ముందుగా 10 అంకెల చెల్లుబాటు అయ్యే మొబైల్ నంబర్ నమోదు చేసి సేవ్ చేయండి!');
+                showToast('దయచేసి ముందుగా 10 అంకెల చెల్లుబాటు అయ్యే మొబైల్ నంబర్ నమోదు చేయండి!');
                 return null;
             }
 
@@ -505,18 +640,22 @@
         }
 
         async function saveCfRowQuick(rowIdx) {
-            const nameVal = document.getElementById(`cf_name_${rowIdx}`)?.value.trim() || '';
-            const phoneVal = document.getElementById(`cf_phone_${rowIdx}`)?.value.trim() || '';
-            const rd1Val = document.getElementById(`cf_rd1_${rowIdx}`)?.value.trim() || '';
-            const rd2Val = document.getElementById(`cf_rd2_${rowIdx}`)?.value.trim() || '';
-            const badge = document.getElementById(`cf_row_msg_${rowIdx}`);
+            const domKey = encodeURIComponent(String(rowIdx));
+            const nameVal = document.getElementById(`cf_name_${domKey}`)?.value.trim() || '';
+            const phoneVal = document.getElementById(`cf_phone_${domKey}`)?.value.trim() || '';
+            const rd1Val = document.getElementById(`cf_rd1_${domKey}`)?.value.trim() || '';
+            const rd2Val = document.getElementById(`cf_rd2_${domKey}`)?.value.trim() || '';
+            const badge = document.getElementById(`cf_row_msg_${domKey}`);
 
-            if (badge) badge.textContent = 'సేవ్ అవుతోంది...';
+            if (badge) {
+                badge.className = 'text-muted small d-block mt-1';
+                badge.textContent = 'సేవ్ అవుతోంది...';
+            }
 
             try {
                 const res = await fetch('/cf/quick-update-beneficiary', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         row_index: rowIdx,
                         name: nameVal,
@@ -527,14 +666,29 @@
                 });
                 const r = await res.json();
                 if (r.status === 'success') {
-                    if (badge) { badge.className = 'text-success fw-bold small d-block'; badge.textContent = 'Saved ✅'; }
-                    const rec = cfAllRecords.find(x => x.row_index === rowIdx);
-                    if (rec) { rec.name = nameVal; rec.phone = phoneVal; rec.rd1 = rd1Val; rec.rd2 = rd2Val; }
+                    if (badge) {
+                        badge.className = 'text-success fw-bold small d-block mt-1';
+                        badge.textContent = 'Saved ✅';
+                    }
+                    const rec = cfAllRecords.find(x => String(x.row_index) === String(rowIdx));
+                    if (rec) {
+                        rec.name = nameVal;
+                        rec.phone = phoneVal;
+                        rec.rd1 = rd1Val;
+                        rec.rd2 = rd2Val;
+                    }
+                    showToast(`${nameVal || 'లబ్ధిదారుడి'} వివరాలు సేవ్ అయ్యాయి.`);
                 } else {
-                    if (badge) { badge.className = 'text-danger fw-bold small d-block'; badge.textContent = r.message || 'లోపం'; }
+                    if (badge) {
+                        badge.className = 'text-danger fw-bold small d-block mt-1';
+                        badge.textContent = r.message || 'లోపం';
+                    }
                 }
             } catch (e) {
-                if (badge) { badge.className = 'text-danger fw-bold small d-block'; badge.textContent = 'నెట్‌వర్క్ లోపం'; }
+                if (badge) {
+                    badge.className = 'text-danger fw-bold small d-block mt-1';
+                    badge.textContent = 'నెట్‌వర్క్ లోపం';
+                }
             }
         }
 
@@ -544,48 +698,51 @@
             const tbody = document.getElementById('cf_beneficiaries_tbody');
 
             const filtered = cfAllRecords.filter(r => {
-                if (stFilter === 'issues' && r.is_complete) return false;
-                if (stFilter === 'complete' && !r.is_complete) return false;
+                const isDone = Boolean(r.is_complete);
+                if (stFilter === 'issues' && isDone) return false;
+                if (stFilter === 'complete' && !isDone) return false;
                 if (!q) return true;
                 return [r.name, r.phone, r.bank_acc, r.rd1, r.rd2, r.bank_name, r.masked_id, r.cf_name]
-                    .some(v => String(v || '').toLowerCase().includes(q));
+                    .some(v => String(v ?? '').toLowerCase().includes(q));
             });
 
             if (!filtered.length) {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-3 text-muted">సరిపోయే లబ్ధిదారుల వివరాలు లేవు.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted">సరిపోయే లబ్ధిదారుల వివరాలు లేవు.</td></tr>`;
                 return;
             }
 
             tbody.innerHTML = filtered.map((r, i) => {
                 const rid = r.row_index;
+                const domKey = encodeURIComponent(String(rid));
+                const argLiteral = jsArg(rid);
                 const rowClass = r.is_complete ? '' : 'table-warning';
                 return `
                     <tr class="${rowClass}">
                         <td class="fw-bold">${i + 1}</td>
                         <td>
-                            <input type="text" id="cf_name_${rid}" value="${escAttr(r.name)}" class="form-control form-control-sm" style="min-width: 150px;">
+                            <input type="text" id="cf_name_${domKey}" value="${escAttr(r.name)}" class="form-control form-control-sm" style="min-width: 155px;">
                             <small class="text-muted">${escAttr(r.masked_id)}${r.cf_name ? ' • ' + escAttr(r.cf_name) : ''}</small>
                         </td>
                         <td>
-                            <input type="text" id="cf_phone_${rid}" value="${escAttr(r.phone)}" maxlength="15" class="form-control form-control-sm font-monospace" style="min-width: 120px;">
+                            <input type="text" id="cf_phone_${domKey}" value="${escAttr(r.phone)}" maxlength="15" class="form-control form-control-sm font-monospace" style="min-width: 120px;">
                         </td>
                         <td>
                             <div class="fw-semibold">${escAttr(r.bank_name)}</div>
                             <span class="font-monospace text-muted">${escAttr(r.bank_acc)}</span>
                         </td>
                         <td>
-                            <input type="text" id="cf_rd1_${rid}" value="${escAttr(r.rd1)}" class="form-control form-control-sm font-monospace" style="min-width: 135px;">
+                            <input type="text" id="cf_rd1_${domKey}" value="${escAttr(r.rd1)}" class="form-control form-control-sm font-monospace" style="min-width: 135px;">
                         </td>
                         <td>
-                            <input type="text" id="cf_rd2_${rid}" value="${escAttr(r.rd2)}" class="form-control form-control-sm font-monospace" style="min-width: 120px;">
+                            <input type="text" id="cf_rd2_${domKey}" value="${escAttr(r.rd2)}" class="form-control form-control-sm font-monospace" style="min-width: 120px;">
                         </td>
                         <td>
-                            <button type="button" class="btn btn-primary btn-sm fw-bold" onclick="saveCfRowQuick(${rid})">💾 సేవ్</button>
-                            <span id="cf_row_msg_${rid}" class="small d-block"></span>
+                            <button type="button" class="btn btn-primary btn-sm fw-bold" onclick='saveCfRowQuick(${argLiteral})'>💾 సేవ్</button>
+                            <span id="cf_row_msg_${domKey}" class="small d-block"></span>
                         </td>
                         <td class="text-center text-nowrap">
-                            <button type="button" class="btn btn-success btn-sm fw-bold mb-1" onclick="sendCfWhatsApp(${rid})" title="తెలుగులో WhatsApp పంపండి">📱 WA</button>
-                            <button type="button" class="btn btn-outline-dark btn-sm fw-bold mb-1" onclick="sendCfSms(${rid})" title="తెలుగులో SMS పంపండి">💬 SMS</button>
+                            <button type="button" class="btn btn-success btn-sm fw-bold mb-1" onclick='sendCfWhatsApp(${argLiteral})' title="తెలుగులో WhatsApp పంపండి">📱 WA</button>
+                            <button type="button" class="btn btn-outline-dark btn-sm fw-bold mb-1" onclick='sendCfSms(${argLiteral})' title="తెలుగులో SMS పంపండి">💬 SMS</button>
                         </td>
                     </tr>
                 `;
@@ -1038,13 +1195,24 @@
 
         function findFormInputByKeywords(form, exactNames, keywordRegex) {
             for (const name of exactNames) {
-                const el = form.querySelector(`input[name="${name}"]`);
+                const el = Array.from(form.querySelectorAll('input[name]')).find(i => i.name === name);
                 if (el) return el;
             }
             for (const inp of form.querySelectorAll('input[name]')) {
                 if (keywordRegex.test(inp.name)) return inp;
             }
             return null;
+        }
+
+        function populateMandalsForDistrict(districtName, selectedMandal = '') {
+            const mandalSelect = document.getElementById('mandal_select');
+            if (!mandalSelect) return;
+            const list = MANDALS_BY_DISTRICT[districtName] || [];
+            const currentVal = selectedMandal || mandalSelect.value;
+            const options = [...new Set([...(currentVal ? [currentVal] : []), ...list])];
+            mandalSelect.innerHTML = options.length
+                ? options.map(m => `<option value="${escAttr(m)}" ${m === currentVal ? 'selected' : ''}>${escAttr(m)}</option>`).join('')
+                : '<option value="">-- మండలం ఎంచుకోండి --</option>';
         }
 
         function applyAddressToForm(addr, onlyIfEmpty = true) {
@@ -1065,18 +1233,28 @@
                 const villInput = findFormInputByKeywords(form, ['VILLAGE NAME', 'Village Name'], /village.*name/i);
                 if (villInput && (!onlyIfEmpty || !villInput.value.trim())) { villInput.value = addr.village; villInput.dispatchEvent(new Event('input', { bubbles: true })); }
             }
-            if (addr.mandal) {
-                const mandalSelect = form.querySelector('select[name="MANDAL NAME"]');
-                if (mandalSelect) {
-                    const opt = Array.from(mandalSelect.options).find(o => o.value.toUpperCase() === addr.mandal.toUpperCase());
-                    if (opt) { mandalSelect.value = opt.value; mandalSelect.dispatchEvent(new Event('change', { bubbles: true })); }
-                }
-            }
             if (addr.district) {
-                const distSelect = form.querySelector('select[name="DISTRICT NAME"]');
+                const distSelect = document.getElementById('district_select');
                 if (distSelect) {
                     const opt = Array.from(distSelect.options).find(o => o.value.toUpperCase() === addr.district.toUpperCase());
-                    if (opt) { distSelect.value = opt.value; distSelect.dispatchEvent(new Event('change', { bubbles: true })); }
+                    if (opt) {
+                        distSelect.value = opt.value;
+                        populateMandalsForDistrict(opt.value, addr.mandal || '');
+                    }
+                }
+            } else if (addr.mandal) {
+                const mandalSelect = document.getElementById('mandal_select');
+                if (mandalSelect) {
+                    const existing = Array.from(mandalSelect.options).find(o => o.value.toUpperCase() === addr.mandal.toUpperCase());
+                    if (existing) {
+                        mandalSelect.value = existing.value;
+                    } else {
+                        const newOpt = document.createElement('option');
+                        newOpt.value = addr.mandal;
+                        newOpt.textContent = addr.mandal;
+                        mandalSelect.appendChild(newOpt);
+                        mandalSelect.value = addr.mandal;
+                    }
                 }
             }
         }
@@ -1133,6 +1311,7 @@
                     } else if (details.yob && yyyyEl) {
                         yyyyEl.value = details.yob;
                     }
+                    handleDmyInput(safeKey, false);
                 }
             }
         }
@@ -1140,58 +1319,58 @@
         function onFileNameChanged() {
             const selectedFile = document.getElementById('file_name_select').value;
             const autoIfsc = (selectedFile && fileIfscMap[selectedFile]) ? fileIfscMap[selectedFile] : '';
-            const ifscInput = document.querySelector('#dynamic_beneficiary_form input[name="IFSC code"]');
+            const ifscInput = Array.from(document.querySelectorAll('#dynamic_beneficiary_form input[name]')).find(i => i.name === 'IFSC code');
             if (ifscInput && autoIfsc) ifscInput.value = autoIfsc;
-            const fileInput = document.querySelector('#dynamic_beneficiary_form input[name="FILE NAME"]');
+            const fileInput = Array.from(document.querySelectorAll('#dynamic_beneficiary_form input[name]')).find(i => i.name === 'FILE NAME');
             if (fileInput && selectedFile) fileInput.value = selectedFile;
         }
 
         async function searchAadhar() {
             const fileName = document.getElementById('file_name_select').value;
-            if (!fileName) { alert('దయచేసి ముందుగా బ్యాంక్ ఫైల్ పేరు (File Name) ఎంచుకోండి!'); return; }
+            if (!fileName) { showToast('దయచేసి ముందుగా బ్యాంక్ ఫైల్ పేరు (File Name) ఎంచుకోండి!'); return; }
             const aadhar = document.getElementById('search_aadhar').value.trim();
-            if (!aadhar || aadhar.length !== 12) { alert('దయచేసి సరైన 12 అంకెల నంబర్ ఎంటర్ చేయండి!'); return; }
+            if (!aadhar || aadhar.length !== 12) { showToast('దయచేసి సరైన 12 అంకెల నంబర్ ఎంటర్ చేయండి!'); return; }
 
             try {
                 const response = await fetch('/cf/search-beneficiary', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({aadhar_number: aadhar, file_name: fileName})
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ aadhar_number: aadhar, file_name: fileName })
                 });
                 const result = await response.json();
 
                 if (result.status === 'existing') {
                     document.getElementById('form_title').innerHTML = `<span class="text-success">📋 రికార్డు కనుగొనబడింది - ఇది అప్‌డేట్ (Update) అవుతుంది</span>`;
                     document.getElementById('action_type').value = 'update';
-                    document.getElementById('row_index').value = result.row_index || '';
-                    buildFormFields(result.columns, result.data, aadhar, result.dropdown_data, result.auto_ifsc);
+                    document.getElementById('row_index').value = result.row_index ?? '';
+                    buildFormFields(result.columns || [], result.data || {}, aadhar, result.dropdown_data || {}, result.auto_ifsc || '');
                     if (pendingScannedDetails) { applyDetailsToForm(pendingScannedDetails, true); pendingScannedDetails = null; }
                     if (pendingScannedAddress) { applyAddressToForm(pendingScannedAddress, true); pendingScannedAddress = null; }
                 } else if (result.status === 'new') {
                     document.getElementById('form_title').innerHTML = `<span class="text-primary">➕ ఇది కొత్త ఎంట్రీ (New Entry) కింద సేవ్ అవుతుంది.</span>`;
                     document.getElementById('action_type').value = 'insert';
                     document.getElementById('row_index').value = '';
-                    buildFormFields(result.columns, result.data, aadhar, result.dropdown_data, result.auto_ifsc);
+                    buildFormFields(result.columns || [], result.data || {}, aadhar, result.dropdown_data || {}, result.auto_ifsc || '');
                     if (pendingScannedDetails) { applyDetailsToForm(pendingScannedDetails, false); pendingScannedDetails = null; }
                     if (pendingScannedAddress) { applyAddressToForm(pendingScannedAddress, false); pendingScannedAddress = null; }
                 } else {
-                    alert(result.message || 'ఏదో లోపం జరిగింది!');
+                    showToast(result.message || 'ఏదో లోపం జరిగింది!');
                     return;
                 }
 
                 document.getElementById('form_container').style.display = 'block';
                 document.getElementById('form_container').scrollIntoView({ behavior: 'smooth' });
             } catch (error) {
-                alert('సర్వర్‌ను కనెక్ట్ చేయడంలో సమస్య ఏర్పడింది.');
+                showToast('సర్వర్‌ను కనెక్ట్ చేయడంలో సమస్య ఏర్పడింది.');
             }
         }
 
         function parseDateParts(val) {
             if (!val) return { dd: '', mm: '', yyyy: '' };
             const s = String(val).trim().split(' ')[0];
-            let m1 = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+            const m1 = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
             if (m1) return { yyyy: m1[1], mm: m1[2].padStart(2, '0'), dd: m1[3].padStart(2, '0') };
-            let m2 = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            const m2 = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
             if (m2) return { dd: m2[1].padStart(2, '0'), mm: m2[2].padStart(2, '0'), yyyy: m2[3] };
             return { dd: '', mm: '', yyyy: '' };
         }
@@ -1200,15 +1379,15 @@
             const safeKey = colName.replace(/[^a-zA-Z0-9]/g, '_');
             const parts = parseDateParts(val);
             const isMainDob = !/nominee/i.test(colName) && /(birth|dob)/i.test(colName);
-            const onChangeHook = isMainDob ? `oninput="handleDmyInput('${safeKey}', true)"` : `oninput="handleDmyInput('${safeKey}', false)"`;
+            const onChangeHook = isMainDob ? `oninput="handleDmyInput(${jsArg(safeKey)}, true)"` : `oninput="handleDmyInput(${jsArg(safeKey)}, false)"`;
 
             return `
-                <div class="dmy-group" data-dmy-col="${colName}" id="dmy_group_${safeKey}">
-                    <input type="text" class="form-control dmy-input dmy-day" id="dmy_dd_${safeKey}" value="${parts.dd}" placeholder="DD" maxlength="2" ${onChangeHook}>
+                <div class="dmy-group" data-dmy-col="${escAttr(colName)}" id="dmy_group_${escAttr(safeKey)}">
+                    <input type="text" class="form-control dmy-input dmy-day" id="dmy_dd_${escAttr(safeKey)}" value="${escAttr(parts.dd)}" placeholder="DD" maxlength="2" ${onChangeHook}>
                     <span class="fw-bold text-muted">/</span>
-                    <input type="text" class="form-control dmy-input dmy-month" id="dmy_mm_${safeKey}" value="${parts.mm}" placeholder="MM" maxlength="2" ${onChangeHook}>
+                    <input type="text" class="form-control dmy-input dmy-month" id="dmy_mm_${escAttr(safeKey)}" value="${escAttr(parts.mm)}" placeholder="MM" maxlength="2" ${onChangeHook}>
                     <span class="fw-bold text-muted">/</span>
-                    <input type="text" class="form-control dmy-input dmy-year" id="dmy_yyyy_${safeKey}" value="${parts.yyyy}" placeholder="YYYY" maxlength="4" ${onChangeHook}>
+                    <input type="text" class="form-control dmy-input dmy-year" id="dmy_yyyy_${escAttr(safeKey)}" value="${escAttr(parts.yyyy)}" placeholder="YYYY" maxlength="4" ${onChangeHook}>
                 </div>
             `;
         }
@@ -1257,63 +1436,65 @@
                 if (mappedIfsc) val = mappedIfsc;
             }
 
-            const districts = ['RAJANNA SIRCILLA', 'HYDERABAD', 'KARIMNAGAR', 'WARANGAL', 'NIZAMABAD', 'KHAMMAM', 'NALGONDA', 'MEDAK', 'ADILABAD', 'MAHABUBNAGAR', 'RANGAREDDY', 'SANGAREDDY', 'SIDDIPET', 'JAGTIAL', 'PEDDAPALLI', 'KAMARREDDY'];
-            const mandals = { 'RAJANNA SIRCILLA': ['SIRCILLA', 'YELLAREDDIPET', 'MUSTABAD', 'GAMBHIRAOPET', 'VEERANAPET', 'ELLANTHAKUNTA', 'BOINPALLE', 'THANGALLAPALLY', 'CHANDURTHY', 'RUDRANGI', 'MEERPET'] };
             const wageOptions = [200, 300, 500, 600, 700, 800, 1000, 1200];
-
             let inputHtml = '';
+
             if (col === 'Profession') {
                 let optionsList = dropdowns && dropdowns.professions ? [...dropdowns.professions] : ['POWER LOOM WEAVER'];
                 if (!optionsList.includes('POWER LOOM WEAVER')) optionsList.unshift('POWER LOOM WEAVER');
-                inputHtml = `<select class="form-select" name="${col}">` + optionsList.map(item => `<option value="${item}" ${(val === item || (!val && item === 'POWER LOOM WEAVER')) ? 'selected' : ''}>${item}</option>`).join('') + `</select>`;
+                inputHtml = `<select class="form-select" name="${escAttr(col)}">` + optionsList.map(item => `<option value="${escAttr(item)}" ${(val === item || (!val && item === 'POWER LOOM WEAVER')) ? 'selected' : ''}>${escAttr(item)}</option>`).join('') + `</select>`;
             } else if (col === 'DISTRICT NAME') {
-                inputHtml = `<select class="form-select" id="district_select" name="${col}">` + districts.map(d => `<option value="${d}" ${(val === d || (!val && d === 'RAJANNA SIRCILLA')) ? 'selected' : ''}>${d}</option>`).join('') + `</select>`;
+                const activeDist = val || 'RAJANNA SIRCILLA';
+                const distList = [...new Set([activeDist, ...KNOWN_DISTRICTS])];
+                inputHtml = `<select class="form-select" id="district_select" name="${escAttr(col)}" onchange="populateMandalsForDistrict(this.value)">` + distList.map(d => `<option value="${escAttr(d)}" ${d === activeDist ? 'selected' : ''}>${escAttr(d)}</option>`).join('') + `</select>`;
             } else if (col === 'MANDAL NAME') {
-                inputHtml = `<select class="form-select" id="mandal_select" name="${col}">` + (mandals['RAJANNA SIRCILLA'] || ['SIRCILLA']).map(m => `<option value="${m}" ${(val === m || (!val && m === 'SIRCILLA')) ? 'selected' : ''}>${m}</option>`).join('') + `</select>`;
+                const activeDist = (data && data['DISTRICT NAME']) || 'RAJANNA SIRCILLA';
+                const mList = [...new Set([...(val ? [val] : []), ...(MANDALS_BY_DISTRICT[activeDist] || ['SIRCILLA'])])];
+                inputHtml = `<select class="form-select" id="mandal_select" name="${escAttr(col)}">` + mList.map(m => `<option value="${escAttr(m)}" ${(val === m || (!val && m === 'SIRCILLA')) ? 'selected' : ''}>${escAttr(m)}</option>`).join('') + `</select>`;
             } else if (col === 'Caste') {
                 if (!val) val = 'BC';
-                inputHtml = `<input type="text" class="form-control" name="${col}" value="${val}">`;
+                inputHtml = `<input type="text" class="form-control" name="${escAttr(col)}" value="${escAttr(val)}">`;
             } else if (col === '8% Of Monthly Wages') {
                 if (!val) val = 1200;
-                inputHtml = `<select class="form-select" id="eight_percent_wages" name="${col}" onchange="updateMonthlyWages(this.value)">` + wageOptions.map(w => `<option value="${w}" ${Number(val) === Number(w) ? 'selected' : ''}>${w}</option>`).join('') + `</select>`;
+                inputHtml = `<select class="form-select" id="eight_percent_wages" name="${escAttr(col)}" onchange="updateMonthlyWages(this.value)">` + wageOptions.map(w => `<option value="${w}" ${Number(val) === Number(w) ? 'selected' : ''}>${w}</option>`).join('') + `</select>`;
             } else if (col === 'MONTHLY WAGES') {
-                if (!val && data['8% Of Monthly Wages']) val = Number(data['8% Of Monthly Wages']) * 100 / 8;
-                inputHtml = `<input type="text" class="form-control bg-light" id="monthly_wages_input" name="${col}" value="${val}" readonly>`;
+                if (!val && data && data['8% Of Monthly Wages']) val = Math.round((Number(data['8% Of Monthly Wages']) * 100) / 8);
+                inputHtml = `<input type="text" class="form-control bg-light" id="monthly_wages_input" name="${escAttr(col)}" value="${escAttr(val)}" readonly>`;
             } else if (col === 'Date OF Birth' || col === 'Nominee DOB' || /(birth|dob)/i.test(col)) {
                 inputHtml = createDateDmyHtml(col, val);
             } else if (col === 'Age') {
-                inputHtml = `<input type="text" class="form-control bg-light" id="age_input" name="${col}" value="${val}" readonly>`;
+                inputHtml = `<input type="text" class="form-control bg-light" id="age_input" name="${escAttr(col)}" value="${escAttr(val)}" readonly>`;
             } else if (col === 'H.NO. Residentional H.No' || /residentional.*h\.?no|residential.*h\.?no/i.test(col)) {
                 inputHtml = `
                     <div class="input-group">
-                        <input type="text" class="form-control" name="${col}" value="${val}" placeholder="ఇంటి నంబర్...">
+                        <input type="text" class="form-control" name="${escAttr(col)}" value="${escAttr(val)}" placeholder="ఇంటి నంబర్...">
                         <button type="button" class="btn btn-outline-success scan-btn" onclick="triggerCameraScan(this.previousElementSibling, 'Residential Address')">✨ AI అడ్రస్</button>
                     </div>
                 `;
             } else if (['Village', 'Area', 'Unit Owner', 'H.NO. Unit H.No', 'Relation', 'VILLAGE NAME'].includes(col)) {
-                let datalistId = `list_${col.replace(/[^a-zA-Z0-9]/g, '_')}`;
+                const datalistId = `list_${col.replace(/[^a-zA-Z0-9]/g, '_')}`;
                 let suggestions = [];
                 if (col === 'Village' || col === 'VILLAGE NAME') suggestions = dropdowns.villages;
                 else if (col === 'Area') suggestions = dropdowns.areas;
                 else if (col === 'Unit Owner') suggestions = dropdowns.unit_owners;
                 else if (col === 'H.NO. Unit H.No') suggestions = dropdowns.unit_hns;
                 else if (col === 'Relation') suggestions = dropdowns.relations;
-                inputHtml = `<input type="text" class="form-control" name="${col}" value="${val}" list="${datalistId}"><datalist id="${datalistId}">${(suggestions || []).map(s => `<option value="${s}">`).join('')}</datalist>`;
+                inputHtml = `<input type="text" class="form-control" name="${escAttr(col)}" value="${escAttr(val)}" list="${escAttr(datalistId)}"><datalist id="${escAttr(datalistId)}">${(suggestions || []).map(s => `<option value="${escAttr(s)}">`).join('')}</datalist>`;
             } else if (SCANNABLE_FIELDS.includes(col)) {
                 const maxLen = (col === 'Aadhar Number' || col === 'Nominee Aadhar') ? 12 : (col === 'Contact Number' ? 10 : 18);
                 inputHtml = `
                     <div class="input-group">
-                        <input type="text" class="form-control" name="${col}" value="${val}" maxlength="${maxLen}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-                        <button type="button" class="btn btn-outline-success scan-btn" onclick="triggerCameraScan(this.previousElementSibling, '${col}')">✨ AI స్కాన్</button>
+                        <input type="text" class="form-control" name="${escAttr(col)}" value="${escAttr(val)}" maxlength="${maxLen}" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                        <button type="button" class="btn btn-outline-success scan-btn" onclick='triggerCameraScan(this.previousElementSibling, ${jsArg(col)})'>✨ AI స్కాన్</button>
                     </div>
                 `;
             } else if (['BANK SENT', 'BANK_SNO', 'EMAIL ID', 'NAME OF CF', 'Bank Name', 'IFSC code', 'FILE NAME'].includes(col)) {
-                inputHtml = `<input type="text" class="form-control bg-light" name="${col}" value="${val}" readonly>`;
+                inputHtml = `<input type="text" class="form-control bg-light" name="${escAttr(col)}" value="${escAttr(val)}" readonly>`;
             } else {
-                inputHtml = `<input type="text" class="form-control" name="${col}" value="${val}">`;
+                inputHtml = `<input type="text" class="form-control" name="${escAttr(col)}" value="${escAttr(val)}">`;
             }
 
-            return `<div class="col-md-6 mb-3"><label class="form-label fw-semibold text-secondary small">${col}</label>${inputHtml}</div>`;
+            return `<div class="col-md-6 mb-3"><label class="form-label fw-semibold text-secondary small">${escAttr(col)}</label>${inputHtml}</div>`;
         }
 
         function buildFormFields(columns, data, aadhar, dropdowns, autoIfsc = '') {
@@ -1331,7 +1512,7 @@
             sections.forEach(sec => {
                 const presentFields = sec.fields.filter(f => columns.includes(f));
                 if (presentFields.length === 0) return;
-                let secHtml = `<div class="section-card" id="${sec.id}"><div class="section-header ${sec.headerClass}">${sec.title}</div><div class="row">`;
+                let secHtml = `<div class="section-card" id="${escAttr(sec.id)}"><div class="section-header ${sec.headerClass}">${escAttr(sec.title)}</div><div class="row">`;
                 presentFields.forEach(col => { assignedFields.add(col); secHtml += createFieldHtml(col, data, aadhar, dropdowns, autoIfsc); });
                 secHtml += `</div></div>`;
                 grid.insertAdjacentHTML('beforeend', secHtml);
@@ -1356,11 +1537,11 @@
 
         async function saveBeneficiaryData() {
             const form = document.getElementById('dynamic_beneficiary_form');
-            const contactInput = form.querySelector('input[name="Contact Number"]');
+            const contactInput = Array.from(form.querySelectorAll('input[name]')).find(i => i.name === 'Contact Number');
             if (contactInput) {
                 const contactVal = contactInput.value.trim();
                 if (contactVal && (contactVal.length !== 10 || !/^\d+$/.test(contactVal))) {
-                    alert('దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్ ఎంటర్ చేయండి!');
+                    showToast('దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్ ఎంటర్ చేయండి!');
                     contactInput.focus();
                     return;
                 }
@@ -1375,7 +1556,7 @@
                 const colName = grp.getAttribute('data-dmy-col');
                 const parsed = readDmyAsIso(colName);
                 if (!parsed.valid) {
-                    alert(`${colName} కోసం సరైన డే / మంత్ / ఇయర్ (DD / MM / YYYY) తేదీని ఎంటర్ చేయండి!`);
+                    showToast(`${colName} కోసం సరైన DD / MM / YYYY తేదీని ఎంటర్ చేయండి!`);
                     return;
                 }
                 formData[colName] = parsed.isoValue;
@@ -1384,7 +1565,7 @@
             try {
                 const response = await fetch('/cf/save-beneficiary', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         action_type: document.getElementById('action_type').value,
                         row_index: document.getElementById('row_index').value,
@@ -1392,15 +1573,15 @@
                     })
                 });
                 const result = await response.json();
-                alert(result.message);
+                showToast(result.message || 'సేవ్ పూర్తయింది.');
                 if (result.status === 'success') loadMyCfBeneficiaries();
             } catch (error) {
-                alert('డేటా సేవ్ చేయడంలో సమస్య ఏర్పడింది.');
+                showToast('డేటా సేవ్ చేయడంలో సమస్య ఏర్పడింది.');
             }
         }
 
         async function cfLogout() {
-            await fetch('/cf/logout', {method: 'POST'});
+            await fetch('/cf/logout', { method: 'POST' });
             window.location.href = '/cf/login';
         }
 
@@ -1427,7 +1608,7 @@
         async function runBulkThriftUpload() {
             const fInput = document.getElementById('bulk_thrift_file');
             if (!fInput || !fInput.files.length) {
-                alert('దయచేసి ముందుగా Excel లేదా CSV ఫైల్ ఎంచుకోండి!');
+                showToast('దయచేసి ముందుగా Excel లేదా CSV ఫైల్ ఎంచుకోండి!');
                 return;
             }
 
