@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>థ్రిఫ్ట్ స్కీమ్ - అధికారిక రిపోర్ట్స్ డ్యాష్‌బోర్డ్</title>
+    <title>త్రిఫ్ట్  స్కీమ్ - అధికారిక రిపోర్ట్స్ డ్యాష్‌బోర్డ్</title>
     <!-- Bootstrap 5 CDN -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- FontAwesome Icons -->
@@ -56,35 +56,67 @@
 
     <!-- Main Container -->
     <div class="container mb-5">
-        
+
         <!-- Alert Box for Messages -->
         <div id="alertBox" class="alert d-none" role="alert"></div>
 
-        <!-- Month Selection Filter Bar -->
-        <div class="filter-card row align-items-center">
-            <div class="col-md-4 text-md-start text-center mb-3 mb-md-0">
-                <h5 class="fw-bold text-secondary mb-0"><i class="fa-solid fa-calendar-days text-primary me-2"></i>రిపోర్ట్ నెల ఎంచుకోండి:</h5>
-            </div>
-            <div class="col-md-8">
+        <!-- Month & Beneficiary Filter Bar -->
+        <div class="filter-card row g-3 align-items-center">
+            <div class="col-md-6">
+                <label for="reportMonth" class="form-label fw-bold text-secondary mb-1">
+                    <i class="fa-solid fa-calendar-days text-primary me-2"></i>రిపోర్ట్ నెల ఎంచుకోండి (24 నెలలు):
+                </label>
                 <select id="reportMonth" class="form-select form-select-lg border-primary shadow-sm fw-bold text-dark">
-                    <option value="1">జూన్ (June) - 2026</option>
-                    <option value="2">జూలై (July) - 2026</option>
-                    <option value="3" selected>ఆగస్టు (August) - 2026</option>
-                    <option value="4">సెప్టెంబర్ (September) - 2026</option>
-                    <option value="5">అక్టోబర్ (October) - 2026</option>
-                    <option value="6">నవంబర్ (November) - 2026</option>
-                    <option value="7">డిసెంబర్ (December) - 2026</option>
-                    <option value="8">జనవరి (January) - 2027</option>
-                    <option value="9">ఫిబ్రవరి (February) - 2027</option>
-                    <option value="10">మార్చి (March) - 2027</option>
-                    <option value="11">ఏప్రిల్ (April) - 2027</option>
-                    <option value="12">మే (May) - 2027</option>
+                    <option value="1">1. జూన్ (June) - 2026</option>
+                    <option value="2">2. జూలై (July) - 2026</option>
+                    <option value="3">3. ఆగస్టు (August) - 2026</option>
+                    <option value="4">4. సెప్టెంబర్ (September) - 2026</option>
+                    <option value="5">5. అక్టోబర్ (October) - 2026</option>
+                    <option value="6" selected>6. నవంబర్ (November) - 2026</option>
+                    <option value="7">7. డిసెంబర్ (December) - 2026</option>
+                    <option value="8">8. జనవరి (January) - 2027</option>
+                    <option value="9">9. ఫిబ్రవరి (February) - 2027</option>
+                    <option value="10">10. మార్చి (March) - 2027</option>
+                    <option value="11">11. ఏప్రిల్ (April) - 2027</option>
+                    <option value="12">12. మే (May) - 2027</option>
+                    <option value="13">13. జూన్ (June) - 2027</option>
+                    <option value="14">14. జూలై (July) - 2027</option>
+                    <option value="15">15. ఆగస్టు (August) - 2027</option>
+                    <option value="16">16. సెప్టెంబర్ (September) - 2027</option>
+                    <option value="17">17. అక్టోబర్ (October) - 2027</option>
+                    <option value="18">18. నవంబర్ (November) - 2027</option>
+                    <option value="19">19. డిసెంబర్ (December) - 2027</option>
+                    <option value="20">20. జనవరి (January) - 2028</option>
+                    <option value="21">21. ఫిబ్రవరి (February) - 2028</option>
+                    <option value="22">22. మార్చి (March) - 2028</option>
+                    <option value="23">23. ఏప్రిల్ (April) - 2028</option>
+                    <option value="24">24. మే (May) - 2028</option>
                 </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label fw-bold text-secondary mb-1">
+                    <i class="fa-solid fa-filter text-primary me-2"></i>లబ్ధిదారుల ఫిల్టర్ ఆప్షన్:
+                </label>
+                <div class="d-flex flex-column flex-sm-row gap-2 pt-1">
+                    <div class="form-check border rounded p-2 ps-4 flex-fill bg-light">
+                        <input class="form-check-input" type="radio" name="filterMode" id="filterAll" value="all" checked>
+                        <label class="form-check-label fw-semibold" for="filterAll">
+                            1. అందరివీ (NOT SENT కాకుండా)
+                        </label>
+                    </div>
+                    <div class="form-check border rounded p-2 ps-4 flex-fill bg-light">
+                        <input class="form-check-input" type="radio" name="filterMode" id="filterGovtShare" value="govt_share_gt_0">
+                        <label class="form-check-label fw-semibold" for="filterGovtShare">
+                            2. Govt_Share &gt; 0 ఉన్న లబ్ధిదారులు
+                        </label>
+                    </div>
+                </div>
             </div>
         </div>
 
         <div class="row g-4">
-            
+
             <!-- 1. Form III-A (Powerloom Weavers) -->
             <div class="col-md-4">
                 <div class="card card-custom h-100 p-4 text-center bg-white">
@@ -123,7 +155,7 @@
                 </div>
             </div>
 
-            <!-- 3. Form V (All Beneficiaries Total Register) -->
+            <!-- 3. Form V (Beneficiaries Total Register) -->
             <div class="col-md-4">
                 <div class="card card-custom h-100 p-4 text-center bg-white">
                     <div class="card-body d-flex flex-column justify-content-between">
@@ -133,7 +165,7 @@
                             </div>
                             <h4 class="card-title fw-bold text-dark">Form V</h4>
                             <h6 class="text-muted mb-3">Total Enrolled Register</h6>
-                            <p class="card-text text-secondary small">మొత్తం లబ్ధిదారులందరికీ ఉద్దేశించిన మాన్యువల్ రిజిస్టర్ రిపోర్ట్.</p>
+                            <p class="card-text text-secondary small">ఎంచుకున్న ఫిల్టర్ ప్రకారం లబ్ధిదారుల రిజిస్టర్ రిపోర్ట్.</p>
                         </div>
                         <button onclick="generateReport('FORM_V', this)" class="btn btn-outline-warning text-dark w-100 mt-3 rounded-pill fw-bold">
                             <i class="fa-solid fa-download me-2"></i>డౌన్‌లోడ్ రిపోర్ట్
@@ -170,16 +202,25 @@
         </div>
     </div>
 
-    
-  <!-- JavaScript for AJAX Download -->
+    <!-- JavaScript for AJAX Download -->
     <script>
+        function showErrorAlert(message, btnElement, originalHtml) {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.className = "alert alert-danger";
+            alertBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-2"></i>లోపం: ${message}`;
+            if (btnElement) {
+                btnElement.disabled = false;
+                btnElement.innerHTML = originalHtml;
+            }
+        }
+
         async function generateReport(formType, btnElement) {
             const alertBox = document.getElementById('alertBox');
-            alertBox.className = "alert d-none"; 
-            
+            alertBox.className = "alert d-none";
+
             const selectedMonth = document.getElementById('reportMonth').value;
-            
-            // ఫారమ్ రకాన్ని బట్టి సరైన API ఎండ్‌పాయింట్ ఎంచుకోవడం
+            const selectedFilterMode = document.querySelector('input[name="filterMode"]:checked').value;
+
             let apiEndpoint = '/api/generate-form-v';
             if (formType === 'FORM_III_A') {
                 apiEndpoint = '/api/generate-form-iiia';
@@ -193,30 +234,32 @@
             btnElement.disabled = true;
             btnElement.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>తయారవుతోంది...`;
 
+            const payload = JSON.stringify({
+                month: parseInt(selectedMonth, 10),
+                filter_mode: selectedFilterMode
+            });
+
             try {
-                // మాస్టర్ రిపోర్ట్ అయితే బ్యాక్‌గ్రౌండ్ జాబ్ పద్ధతిని ఫాలో అవుతుంది
                 if (formType === 'MASTER_ALL') {
                     const response = await fetch(apiEndpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ month: selectedMonth })
+                        body: payload
                     });
-                    
+
                     const data = await response.json();
-                    if (data.status !== 'started') {
+                    if (!response.ok || data.status !== 'started') {
                         throw new Error(data.message || 'జాబ్ ప్రారంభించడం సాధ్యపడలేదు.');
                     }
 
                     const jobId = data.job_id;
-                    
-                    // స్టేటస్ చెక్ చేయడానికి పోలింగ్ (Polling Mechanism)
-                    let checkInterval = setInterval(async () => {
+
+                    const checkInterval = setInterval(async () => {
                         try {
                             const statusRes = await fetch(`/api/report-job-status/${jobId}`);
                             const statusData = await statusRes.json();
-                            
-                            // బటన్ పై లైవ్ మెసేజ్ చూపించడం
-                            if(statusData.message) {
+
+                            if (statusData.message) {
                                 btnElement.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>${statusData.message}`;
                             }
 
@@ -224,35 +267,31 @@
                                 clearInterval(checkInterval);
                                 alertBox.className = "alert alert-success";
                                 alertBox.innerHTML = `<i class="fa-solid fa-circle-check me-2"></i>మాస్టర్ రిపోర్ట్ విజయవంతంగా తయారైంది! డౌన్‌లోడ్ అవుతోంది...`;
-                                
-                                // ఆటోమేటిక్ డౌన్‌లోడ్ ట్రిగ్గర్ చేయడం
                                 window.location.href = statusData.download_url;
-                                
                                 btnElement.disabled = false;
                                 btnElement.innerHTML = originalHtml;
-                            } else if (statusData.status === 'error') {
+                            } else if (statusData.status === 'error' || statusData.status === 'not_found') {
                                 clearInterval(checkInterval);
-                                throw new Error(statusData.message);
+                                showErrorAlert(statusData.message || 'రిపోర్ట్ జనరేషన్ విఫలమైంది.', btnElement, originalHtml);
                             }
                         } catch (err) {
                             clearInterval(checkInterval);
-                            throw err;
+                            showErrorAlert(err.message || 'స్టేటస్ చెక్ చేయడంలో లోపం.', btnElement, originalHtml);
                         }
-                    }, 2500); // ప్రతి 2.5 సెకండ్లకు ఒకసారి సర్వర్‌ని అడుగుతుంది
+                    }, 2500);
 
                 } else {
-                    // మిగతా చిన్న రిపోర్ట్స్ (III-A, III-B, V) నేరుగా డౌన్‌లోడ్ అవుతాయి
                     const response = await fetch(apiEndpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ month: selectedMonth })
+                        body: payload
                     });
 
                     if (response.ok) {
                         const blob = await response.blob();
                         const contentDisposition = response.headers.get('Content-Disposition');
                         let filename = `${formType}_Report.xlsx`;
-                        
+
                         if (contentDisposition && contentDisposition.includes('filename=')) {
                             const matches = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
                             if (matches != null && matches[1]) {
@@ -271,19 +310,20 @@
 
                         alertBox.className = "alert alert-success";
                         alertBox.innerHTML = `<i class="fa-solid fa-circle-check me-2"></i>రిపోర్ట్ విజయవంతంగా డౌన్‌లోడ్ అయింది!`;
-                        
+
                         btnElement.disabled = false;
                         btnElement.innerHTML = originalHtml;
                     } else {
-                        const errorData = await response.json();
-                        throw new Error(errorData.message || 'లోపం సంభవించింది.');
+                        let errorMessage = 'లోపం సంభవించింది.';
+                        try {
+                            const errorData = await response.json();
+                            errorMessage = errorData.message || errorMessage;
+                        } catch (_) {}
+                        throw new Error(errorMessage);
                     }
                 }
             } catch (error) {
-                alertBox.className = "alert alert-danger";
-                alertBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-2"></i>లోపం: ${error.message}`;
-                btnElement.disabled = false;
-                btnElement.innerHTML = originalHtml;
+                showErrorAlert(error.message, btnElement, originalHtml);
             }
         }
     </script>
