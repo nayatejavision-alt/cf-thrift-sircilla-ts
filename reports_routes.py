@@ -157,30 +157,54 @@ def apply_beneficiary_filter(df_thrift, sh, target_month, filter_mode='all'):
       - 'govt_share_gt_0': ఎంచుకున్న నెలలో Govt_Share > 0 ఉన్న లబ్ధిదారులు మాత్రమే
     """
     df_out = df_thrift.copy()
-    df_out['_MONTH_GOVT_SHARE'] = ''
 
     # షీట్‌లో ఇప్పటికే Govt_Share కాలమ్ ఉంటే దాన్ని డిఫాల్ట్‌గా తీసుకోవచ్చు
     if 'Govt_Share' in df_out.columns:
         df_out['_MONTH_GOVT_SHARE'] = df_out['Govt_Share']
+    else:
+        df_out['_MONTH_GOVT_SHARE'] = ''
+
+    share_df = get_month_govt_share_map(sh, target_month)
 
     if filter_mode == 'govt_share_gt_0':
-        share_df = get_month_govt_share_map(sh, target_month)
         if share_df.empty or 'RD 1' not in df_out.columns:
             return df_out.iloc[0:0].copy()
 
         df_out['_RD1_KEY'] = normalize_key_series(df_out['RD 1'])
-        merged = pd.merge(df_out, share_df, on='_RD1_KEY', how='inner')
+        merged = pd.merge(
+            df_out,
+            share_df,
+            on='_RD1_KEY',
+            how='inner',
+            suffixes=('', '_TRANS')
+        )
         merged = merged.drop_duplicates(subset=['_RD1_KEY']).reset_index(drop=True)
-        merged['_MONTH_GOVT_SHARE'] = merged['_MONTH_GOVT_SHARE_y'] if '_MONTH_GOVT_SHARE_y' in merged.columns else merged['_MONTH_GOVT_SHARE']
+
+        if '_MONTH_GOVT_SHARE_TRANS' in merged.columns:
+            merged['_MONTH_GOVT_SHARE'] = merged['_MONTH_GOVT_SHARE_TRANS'].fillna(merged['_MONTH_GOVT_SHARE'])
+            merged.drop(columns=['_MONTH_GOVT_SHARE_TRANS'], inplace=True)
+
         return merged
+
     else:
         # 'all' మోడ్‌లో కూడా ఆ నెలకు Transactions_Year1 లో Govt_Share ఉంటే దాన్ని చూపించడానికి ప్రయత్నిస్తాము
-        share_df = get_month_govt_share_map(sh, target_month)
         if not share_df.empty and 'RD 1' in df_out.columns:
             df_out['_RD1_KEY'] = normalize_key_series(df_out['RD 1'])
-            merged = pd.merge(df_out, share_df, on='_RD1_KEY', how='left')
-            merged['_MONTH_GOVT_SHARE'] = merged['_MONTH_GOVT_SHARE_y'].fillna(merged['_MONTH_GOVT_SHARE'])
+            merged = pd.merge(
+                df_out,
+                share_df,
+                on='_RD1_KEY',
+                how='left',
+                suffixes=('', '_TRANS')
+            )
+            if '_MONTH_GOVT_SHARE_TRANS' in merged.columns:
+                trans_series = merged['_MONTH_GOVT_SHARE_TRANS']
+                base_series = merged['_MONTH_GOVT_SHARE'].replace('', pd.NA)
+                merged['_MONTH_GOVT_SHARE'] = trans_series.fillna(base_series).fillna('')
+                merged.drop(columns=['_MONTH_GOVT_SHARE_TRANS'], inplace=True)
+
             return merged.reset_index(drop=True)
+
         return df_out
 
 
