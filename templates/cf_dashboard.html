@@ -317,6 +317,73 @@
         </div>
         {% endif %}
 
+        <!-- 🗂️ Multi-Sheet Excel Combiner Tool -->
+<div class="dashboard-card p-4 mb-4 border-start border-4 border-info">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+        <div>
+            <h4 class="fw-bold text-info mb-1">🗂️ Multi-Sheet Excel Merger (అన్ని ట్యాబుల డేటాను ఒకే షీట్‌గా మార్చే టూల్)</h4>
+            <p class="text-muted small mb-0">
+                ఎక్సెల్ ఫైల్ అప్‌లోడ్ చేసి, ప్రివ్యూలో అసలైన <strong>హెడర్ రో (Header Row)</strong> ఎంచుకోండి — అన్ని ట్యాబుల డేటా ఒకే షీట్‌లోకి మారి డౌన్‌లోడ్ అవుతుంది.
+            </p>
+        </div>
+    </div>
+
+    <form id="excel_merger_form" action="/cf/merge-excel-sheets-download" method="POST" enctype="multipart/form-data">
+        <div class="row g-3 align-items-end mt-1 mb-3">
+            <div class="col-md-5">
+                <label class="form-label small fw-bold">1. ఎక్సెల్ ఫైల్ ఎంచుకోండి (.xlsx, .xls):</label>
+                <input type="file" id="merge_excel_file" name="merge_file" accept=".xlsx,.xls" class="form-control form-control-sm" onchange="loadExcelMergePreview()" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold text-success">2. అసలైన హెడర్ రో నంబర్ (Header Row):</label>
+                <input type="number" id="merge_header_row_num" name="header_row_num" class="form-control form-control-sm fw-bold border-success" value="1" min="1" max="50" oninput="highlightSelectedHeaderRow()" required>
+            </div>
+            <div class="col-md-4">
+                <div class="form-check small mb-1">
+                    <input class="form-check-input" type="checkbox" id="include_source_col" name="include_source_col" value="1" checked>
+                    <label class="form-check-label fw-semibold" for="include_source_col">ఏ ట్యాబ్ నుండి వచ్చిందో (Source_Sheet_Name) కాలమ్ జతచేయి</label>
+                </div>
+                <div class="form-check small">
+                    <input class="form-check-input" type="checkbox" id="skip_empty_rows" name="skip_empty_rows" value="1" checked>
+                    <label class="form-check-label text-muted" for="skip_empty_rows">ఖాళీ రోలను (Empty Rows) తొలగించు</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- ట్యాబ్‌ల సెలెక్షన్ & ప్రివ్యూ బాక్స్ -->
+        <div id="merge_preview_wrapper" class="d-none border rounded-3 p-3 bg-light mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="fw-bold small text-dark">
+                    📑 కలపాల్సిన ట్యాబ్‌లు (Worksheets):
+                    <button type="button" class="btn btn-link btn-sm p-0 ms-2 text-decoration-none" onclick="toggleAllMergeSheets(true)">అన్నీ ఎంచుకో</button> |
+                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-danger" onclick="toggleAllMergeSheets(false)">అన్నీ తీసివేయి</button>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small text-muted fw-semibold">ప్రివ్యూ ట్యాబ్:</span>
+                    <select id="merge_preview_sheet_select" class="form-select form-select-sm" style="width: 190px;" onchange="loadExcelMergePreview(this.value)"></select>
+                </div>
+            </div>
+
+            <!-- చెక్‌బాక్స్‌లతో షీట్ల జాబితా -->
+            <div id="merge_sheets_checkbox_list" class="d-flex flex-wrap gap-2 mb-3"></div>
+
+            <!-- మొదటి 15 రోల లైవ్ ప్రివ్యూ టేబుల్ -->
+            <div class="small text-primary fw-semibold mb-1">
+                👆 క్రింది టేబుల్‌లో మీ హెడర్ ఉన్న రో పై క్లిక్ చేయండి (లేదా పైన రో నంబర్ ఇవ్వండి):
+            </div>
+            <div class="table-responsive border bg-white rounded" style="max-height: 270px;">
+                <table class="table table-bordered table-sm mb-0" style="font-size: 0.78rem;">
+                    <tbody id="merge_preview_tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <button type="submit" id="btn_merge_download" class="btn btn-info text-white fw-bold px-4" disabled>
+            📥 అన్ని ట్యాబుల డేటాను ఒకే Excel షీట్‌గా డౌన్‌లోడ్ చేయండి
+        </button>
+    </form>
+</div>
+
         <!-- 2. Bulk WhatsApp & SMS Telugu Message Link Generator Tool -->
         <div class="dashboard-card p-4 mb-4 border-start border-4 border-success">
             <h4 class="fw-bold text-success mb-1">📱 Bulk WhatsApp &amp; SMS Telugu Message Link Generator</h4>
@@ -1671,6 +1738,103 @@
             a.click();
             a.remove();
             URL.revokeObjectURL(url);
+        }
+
+        let mergePreviewData = [];
+
+        async function loadExcelMergePreview(specificSheet = '') {
+            const fileInput = document.getElementById('merge_excel_file');
+            const wrapper = document.getElementById('merge_preview_wrapper');
+            const dlBtn = document.getElementById('btn_merge_download');
+            if (!fileInput || !fileInput.files.length) return;
+
+            const fd = new FormData();
+            fd.append('merge_file', fileInput.files[0]);
+            if (specificSheet) fd.append('preview_sheet', specificSheet);
+
+            try {
+                const res = await fetch('/cf/preview-excel-sheets', { method: 'POST', body: fd });
+                const data = await res.json();
+
+                if (data.status !== 'success') {
+                    showToast(data.message || 'ప్రివ్యూ లోడ్ కాలేదు.');
+                    wrapper.classList.add('d-none');
+                    dlBtn.disabled = true;
+                    return;
+                }
+
+                wrapper.classList.remove('d-none');
+                dlBtn.disabled = false;
+
+                // మొదటిసారి ఫైల్ అప్‌లోడ్ చేసినప్పుడు అన్ని ట్యాబ్‌ల చెక్‌బాక్స్‌లు సృష్టించడం
+                if (!specificSheet) {
+                    const cbContainer = document.getElementById('merge_sheets_checkbox_list');
+                    const prevSel = document.getElementById('merge_preview_sheet_select');
+                    cbContainer.innerHTML = '';
+                    prevSel.innerHTML = '';
+
+                    (data.sheet_names || []).forEach((sName, idx) => {
+                        const safeId = `m_sheet_${idx}`;
+                        cbContainer.insertAdjacentHTML('beforeend', `
+                            <div class="form-check form-check-inline bg-white border rounded px-2 py-1 m-0">
+                                <input class="form-check-input merge-sheet-cb" type="checkbox" name="selected_sheets" id="${safeId}" value="${escAttr(sName)}" checked>
+                                <label class="form-check-label small fw-semibold" for="${safeId}">${escAttr(sName)}</label>
+                            </div>
+                        `);
+
+                        const opt = document.createElement('option');
+                        opt.value = sName;
+                        opt.textContent = sName;
+                        prevSel.appendChild(opt);
+                    });
+                }
+
+                mergePreviewData = data.preview_rows || [];
+                renderMergePreviewTable();
+                showToast(`మొత్తం ${data.sheet_names.length} ట్యాబ్‌లు గుర్తించబడ్డాయి!`);
+            } catch (err) {
+                showToast('ఎక్సెల్ ఫైల్ చదవడంలో సమస్య ఏర్పడింది.');
+            }
+        }
+
+        function renderMergePreviewTable() {
+            const tbody = document.getElementById('merge_preview_tbody');
+            const selectedRowNum = parseInt(document.getElementById('merge_header_row_num').value || '1', 10);
+
+            if (!mergePreviewData.length) {
+                tbody.innerHTML = '<tr><td class="text-center text-muted py-3">ఈ ట్యాబ్‌లో ప్రివ్యూ డేటా లేదు.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = mergePreviewData.map(r => {
+                const isHeader = r.row_num === selectedRowNum;
+                const isSkipped = r.row_num < selectedRowNum;
+                const rowCls = isHeader ? 'table-success fw-bold' : (isSkipped ? 'table-secondary text-muted text-decoration-line-through' : '');
+                const badge = isHeader ? '<span class="badge bg-success ms-1">Header</span>' : (isSkipped ? '<span class="badge bg-secondary ms-1">Skip</span>' : '');
+
+                const cellsHtml = (r.cells || []).slice(0, 12).map(c => `<td class="text-nowrap">${escAttr(c)}</td>`).join('');
+                return `
+                    <tr class="${rowCls}" style="cursor: pointer;" onclick="selectMergeHeaderRow(${r.row_num})" title="ఈ రోను హెడర్‌గా ఎంచుకోవడానికి క్లిక్ చేయండి">
+                        <td class="bg-light fw-bold text-nowrap">Row ${r.row_num} ${badge}</td>
+                        ${cellsHtml}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function selectMergeHeaderRow(rowNum) {
+            document.getElementById('merge_header_row_num').value = rowNum;
+            renderMergePreviewTable();
+        }
+
+        function highlightSelectedHeaderRow() {
+            renderMergePreviewTable();
+        }
+
+        function toggleAllMergeSheets(checkedState) {
+            document.querySelectorAll('.merge-sheet-cb').forEach(cb => {
+                cb.checked = checkedState;
+            });
         }
     </script>
 </body>
