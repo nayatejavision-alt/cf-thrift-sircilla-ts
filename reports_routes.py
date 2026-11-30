@@ -2,12 +2,10 @@ import os
 import gc
 import shutil
 import openpyxl
-from datetime import datetime
 import pandas as pd
 from flask import Blueprint, jsonify, request, send_file, render_template
 import traceback
 import threading
-import time
 import uuid
 
 reports_bp = Blueprint('reports_bp', __name__)
@@ -16,60 +14,353 @@ TEMPLATE_DIR = 'assets/templates'
 OUTPUT_DIR = 'assets/outputs'
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(TEMPLATE_DIR, exist_ok=True)
+
 # గ్లోబల్ డిక్షనరీ జాబ్స్ యొక్క స్థితిని (Status) ట్రాక్ చేయడానికి
 JOB_STATUS = {}
+
+# జూన్ 2026 (1) నుండి మే 2028 (24) వరకు 24 నెలల మ్యాపింగ్
+MONTH_MAPPING_24 = {
+    1:  ('June', '2026'),
+    2:  ('July', '2026'),
+    3:  ('August', '2026'),
+    4:  ('September', '2026'),
+    5:  ('October', '2026'),
+    6:  ('November', '2026'),
+    7:  ('December', '2026'),
+    8:  ('January', '2027'),
+    9:  ('February', '2027'),
+    10: ('March', '2027'),
+    11: ('April', '2027'),
+    12: ('May', '2027'),
+    13: ('June', '2027'),
+    14: ('July', '2027'),
+    15: ('August', '2027'),
+    16: ('September', '2027'),
+    17: ('October', '2027'),
+    18: ('November', '2027'),
+    19: ('December', '2027'),
+    20: ('January', '2028'),
+    21: ('February', '2028'),
+    22: ('March', '2028'),
+    23: ('April', '2028'),
+    24: ('May', '2028'),
+}
 
 
 @reports_bp.route('/reports-dashboard')
 def reports_dashboard():
     return render_template('reports_dashboard.html')
 
+
 def format_acc(val):
     if val is None or pd.isna(val):
         return ''
     val_str = str(val).split('.')[0].strip().strip("'")
-    if val_str and val_str != 'nan' and val_str != '0':
+    if val_str and val_str.lower() not in ('nan', 'none', 'null', '0', ''):
         return f"'{val_str}"
     return ''
 
+
+def normalize_key_series(series):
+    """RD / Account / Aadhar నంబర్లను మ్యాచ్ చేయడానికి శుభ్రపరిచే హెల్పర్"""
+    return (
+        series.astype(str)
+        .str.replace(r'\.0$', '', regex=True)
+        .str.strip()
+        .str.strip("'")
+        .str.upper()
+    )
+
+
 def get_thrift_dataframe():
-    """Helper function to load thrift data efficiently"""
+    """NEW THRIFT DATA నుండి NOT SENT కాకుండా రికార్డులను లోడ్ చేస్తుంది"""
     from app import get_sheets_client, SPREADSHEET_NAME
     client = get_sheets_client()
     sh = client.open(SPREADSHEET_NAME)
     ws_thrift = sh.worksheet("NEW THRIFT DATA")
-    
-    # Using get_all_values() is faster and lighter than get_all_records() for large data
+
     rows = ws_thrift.get_all_values()
     if not rows or len(rows) < 2:
         return None, sh
-    
-    df = pd.DataFrame(rows[1:], columns=rows[0])
-    
+
+    headers = [str(h).strip() for h in rows[0]]
+    df = pd.DataFrame(rows[1:], columns=headers)
+
+    # ఖాళీ వరుసలను తొలగించడం
+    df = df.dropna(how='all').reset_index(drop=True)
+
     # బ్యాంకుకు పంపని (NOT SENT) రికార్డులను ఫిల్టర్ చేసి తొలగించుట
     if 'BANK SENT' in df.columns:
         df = df[df['BANK SENT'].astype(str).str.strip().str.upper() != 'NOT SENT'].reset_index(drop=True)
-        
+
     return df, sh
+
+
+def get_month_govt_share_map(sh, target_month):
+    """
+    ఇచ్చిన target_month కు Transactions_Year1 లో Govt_Share > 0 ఉన్న
+    లబ్ధిదారుల RD1 మ్యాప్ మరియు Govt_Share సిరీస్‌ను తిరిగి ఇస్తుంది.
+    """
+    try:
+        ws_trans = sh.worksheet("Transactions_Year1")
+        trans_rows = ws_trans.get_all_values()
+        if not trans_rows or len(trans_rows) < 2:
+            return pd.DataFrame(columns=['_RD1_KEY', '_MONTH_GOVT_SHARE'])
+
+        trans_headers = [str(h).strip() for h in trans_rows[0]]
+        df_trans = pd.DataFrame(trans_rows[1:], columns=trans_headers)
+        del trans_rows
+
+        if 'Govt_Share' not in df_trans.columns or 'MONTH_NUMBER' not in df_trans.columns:
+            return pd.DataFrame(columns=['_RD1_KEY', '_MONTH_GOVT_SHARE'])
+
+        df_trans['MONTH_NUMBER'] = pd.to_numeric(df_trans['MONTH_NUMBER'], errors='coerce')
+        df_trans['Govt_Share'] = pd.to_numeric(
+            df_trans['Govt_Share'].astype(str).str.replace(',', '').str.strip(),
+            errors='coerce'
+        ).fillna(0)
+
+        df_m = df_trans[(df_trans['MONTH_NUMBER'] == int(target_month)) & (df_trans['Govt_Share'] > 0)].copy()
+        del df_trans
+        gc.collect()
+
+        if df_m.empty:
+            return pd.DataFrame(columns=['_RD1_KEY', '_MONTH_GOVT_SHARE'])
+
+        rd_col_candidates = [
+            'RD ACCOUNT_1 (Beneficiary Contribution)',
+            'RD ACCOUNT_1',
+            'RD 1'
+        ]
+        rd_trans_col = next((c for c in rd_col_candidates if c in df_m.columns), None)
+        if not rd_trans_col:
+            return pd.DataFrame(columns=['_RD1_KEY', '_MONTH_GOVT_SHARE'])
+
+        df_m['_RD1_KEY'] = normalize_key_series(df_m[rd_trans_col])
+        df_m = df_m[df_m['_RD1_KEY'] != '']
+
+        grouped = (
+            df_m.groupby('_RD1_KEY', as_index=False)['Govt_Share']
+            .sum()
+            .rename(columns={'Govt_Share': '_MONTH_GOVT_SHARE'})
+        )
+        return grouped
+    except Exception:
+        print("ERROR IN get_month_govt_share_map:", traceback.format_exc())
+        return pd.DataFrame(columns=['_RD1_KEY', '_MONTH_GOVT_SHARE'])
+
+
+def apply_beneficiary_filter(df_thrift, sh, target_month, filter_mode='all'):
+    """
+    filter_mode:
+      - 'all': NOT SENT కాకుండా అందరి లబ్ధిదారులు
+      - 'govt_share_gt_0': ఎంచుకున్న నెలలో Govt_Share > 0 ఉన్న లబ్ధిదారులు మాత్రమే
+    """
+    df_out = df_thrift.copy()
+    df_out['_MONTH_GOVT_SHARE'] = ''
+
+    # షీట్‌లో ఇప్పటికే Govt_Share కాలమ్ ఉంటే దాన్ని డిఫాల్ట్‌గా తీసుకోవచ్చు
+    if 'Govt_Share' in df_out.columns:
+        df_out['_MONTH_GOVT_SHARE'] = df_out['Govt_Share']
+
+    if filter_mode == 'govt_share_gt_0':
+        share_df = get_month_govt_share_map(sh, target_month)
+        if share_df.empty or 'RD 1' not in df_out.columns:
+            return df_out.iloc[0:0].copy()
+
+        df_out['_RD1_KEY'] = normalize_key_series(df_out['RD 1'])
+        merged = pd.merge(df_out, share_df, on='_RD1_KEY', how='inner')
+        merged = merged.drop_duplicates(subset=['_RD1_KEY']).reset_index(drop=True)
+        merged['_MONTH_GOVT_SHARE'] = merged['_MONTH_GOVT_SHARE_y'] if '_MONTH_GOVT_SHARE_y' in merged.columns else merged['_MONTH_GOVT_SHARE']
+        return merged
+    else:
+        # 'all' మోడ్‌లో కూడా ఆ నెలకు Transactions_Year1 లో Govt_Share ఉంటే దాన్ని చూపించడానికి ప్రయత్నిస్తాము
+        share_df = get_month_govt_share_map(sh, target_month)
+        if not share_df.empty and 'RD 1' in df_out.columns:
+            df_out['_RD1_KEY'] = normalize_key_series(df_out['RD 1'])
+            merged = pd.merge(df_out, share_df, on='_RD1_KEY', how='left')
+            merged['_MONTH_GOVT_SHARE'] = merged['_MONTH_GOVT_SHARE_y'].fillna(merged['_MONTH_GOVT_SHARE'])
+            return merged.reset_index(drop=True)
+        return df_out
+
+
+def build_common_address_and_details(df_sub):
+    father_col = 'Father Name' if 'Father Name' in df_sub.columns else ''
+    hno_col = 'H.NO. Residentional H.No' if 'H.NO. Residentional H.No' in df_sub.columns else ''
+    vill_col = 'VILLAGE NAME' if 'VILLAGE NAME' in df_sub.columns else ''
+    mandal_col = 'MANDAL NAME' if 'MANDAL NAME' in df_sub.columns else ''
+    dist_col = 'DISTRICT NAME' if 'DISTRICT NAME' in df_sub.columns else ''
+    acc_col = 'Bank Account Number' if 'Bank Account Number' in df_sub.columns else ''
+    bank_col = 'Bank Name' if 'Bank Name' in df_sub.columns else ''
+    ifsc_col = 'IFSC code' if 'IFSC code' in df_sub.columns else ''
+    nom_col = 'Nominee Name' if 'Nominee Name' in df_sub.columns else ''
+    rel_col = 'Relation' if 'Relation' in df_sub.columns else ''
+
+    df_sub['Father_Husband_Name'] = df_sub[father_col].fillna('') if father_col else ''
+    df_sub['Full_Address'] = (
+        ((df_sub[hno_col].fillna('').astype(str).str.strip() + ", ") if hno_col else "") +
+        ((df_sub[vill_col].fillna('').astype(str).str.strip() + ", ") if vill_col else "") +
+        ((df_sub[mandal_col].fillna('').astype(str).str.strip() + ", ") if mandal_col else "") +
+        (df_sub[dist_col].fillna('').astype(str).str.strip() if dist_col else "")
+    ).str.strip(", ")
+
+    df_sub['SB_Account_Details'] = (
+        "A/c: " + (df_sub[acc_col].fillna('').astype(str) if acc_col else "") +
+        ", Bank: " + (df_sub[bank_col].fillna('').astype(str) if bank_col else "") +
+        ", IFSC: " + (df_sub[ifsc_col].fillna('').astype(str) if ifsc_col else "")
+    )
+    df_sub['Nominee_Details'] = (
+        "Name: " + (df_sub[nom_col].fillna('').astype(str) if nom_col else "") +
+        ", Rel: " + (df_sub[rel_col].fillna('').astype(str) if rel_col else "")
+    )
+    df_sub['Date_of_Enrollment'] = "01/06/2026"
+    return df_sub
+
+
+def build_iiia_df(df_weavers):
+    name_col = 'Name Of Benificiary' if 'Name Of Benificiary' in df_weavers.columns else df_weavers.columns[1]
+    geo_col = 'GEO TAG NUMBER' if 'GEO TAG NUMBER' in df_weavers.columns else ''
+    aadhar_col = 'Aadhar Number' if 'Aadhar Number' in df_weavers.columns else ''
+    age_col = 'Age' if 'Age' in df_weavers.columns else ''
+    caste_col = 'Caste' if 'Caste' in df_weavers.columns else ''
+    mobile_col = 'Contact Number' if 'Contact Number' in df_weavers.columns else ''
+    wages_col = '8% Of Monthly Wages' if '8% Of Monthly Wages' in df_weavers.columns else ''
+
+    return pd.DataFrame({
+        'Sl. No.': range(1, len(df_weavers) + 1),
+        'Name of the Powerloom Weaver': df_weavers[name_col],
+        'Whether belongs to MACS/SSI/ Individual': 'Individual',
+        'If Yes, Indicate Name of MAC/SSI': '',
+        'Geo Tagged Loom No.': df_weavers[geo_col].fillna('') if geo_col else '',
+        'Full Address': df_weavers['Full_Address'],
+        "Father's/Husband's Name": df_weavers['Father_Husband_Name'],
+        'Date of Enrollment': df_weavers['Date_of_Enrollment'],
+        'Aadhar No.': df_weavers[aadhar_col].apply(format_acc) if aadhar_col else '',
+        'Age as per Aadhar': df_weavers[age_col] if age_col else '',
+        'Caste': df_weavers[caste_col].replace('', 'BC').fillna('BC') if caste_col else 'BC',
+        'Mobile No.': df_weavers[mobile_col].apply(format_acc) if mobile_col else '',
+        'Amount of Contribution (8% of wages)': df_weavers[wages_col] if wages_col else '',
+        'Amount of 8% contribution required from Govt': df_weavers['_MONTH_GOVT_SHARE'] if '_MONTH_GOVT_SHARE' in df_weavers.columns else (df_weavers[wages_col] if wages_col else ''),
+        'S/B Account details': df_weavers['SB_Account_Details'],
+        'Nominee details': df_weavers['Nominee_Details']
+    })
+
+
+def build_iiib_df(df_ancillary, profession_col):
+    name_col = 'Name Of Benificiary' if 'Name Of Benificiary' in df_ancillary.columns else df_ancillary.columns[1]
+    geo_col = 'GEO TAG NUMBER' if 'GEO TAG NUMBER' in df_ancillary.columns else ''
+    aadhar_col = 'Aadhar Number' if 'Aadhar Number' in df_ancillary.columns else ''
+    age_col = 'Age' if 'Age' in df_ancillary.columns else ''
+    caste_col = 'Caste' if 'Caste' in df_ancillary.columns else ''
+    mobile_col = 'Contact Number' if 'Contact Number' in df_ancillary.columns else ''
+    wages_col = '8% Of Monthly Wages' if '8% Of Monthly Wages' in df_ancillary.columns else ''
+
+    return pd.DataFrame({
+        'Sl. No.': range(1, len(df_ancillary) + 1),
+        'Name of the Ancillary Worker': df_ancillary[name_col],
+        'Category of Ancillary Work': df_ancillary[profession_col],
+        'Geo Tagged Loom No.': df_ancillary[geo_col].fillna('') if geo_col else '',
+        'Full Address': df_ancillary['Full_Address'],
+        "Father's/Husband's Name": df_ancillary['Father_Husband_Name'],
+        'Date of Enrollment': df_ancillary['Date_of_Enrollment'],
+        'Aadhar No.': df_ancillary[aadhar_col].apply(format_acc) if aadhar_col else '',
+        'Age as per Aadhar': df_ancillary[age_col] if age_col else '',
+        'Caste': df_ancillary[caste_col].replace('', 'BC').fillna('BC') if caste_col else 'BC',
+        'Mobile No.': df_ancillary[mobile_col].apply(format_acc) if mobile_col else '',
+        'Amount of Contribution (8% of wages)': df_ancillary[wages_col] if wages_col else '',
+        'Amount of 8% contribution required from Govt': df_ancillary['_MONTH_GOVT_SHARE'] if '_MONTH_GOVT_SHARE' in df_ancillary.columns else (df_ancillary[wages_col] if wages_col else ''),
+        'S/B Account details': df_ancillary['SB_Account_Details'],
+        'Nominee details': df_ancillary['Nominee_Details']
+    })
+
+
+def build_form_v_df(df_v, profession_col):
+    vill_col = 'VILLAGE NAME' if 'VILLAGE NAME' in df_v.columns else ''
+    mandal_col = 'MANDAL NAME' if 'MANDAL NAME' in df_v.columns else ''
+    df_v['Village_Mandal'] = (
+        ((df_v[vill_col].fillna('').astype(str).str.strip() + ", ") if vill_col else "") +
+        (df_v[mandal_col].fillna('').astype(str).str.strip() if mandal_col else "")
+    ).str.strip(", ")
+    df_v['Date_of_Enrollment'] = "01/06/2026"
+
+    name_col = 'Name Of Benificiary' if 'Name Of Benificiary' in df_v.columns else df_v.columns[1]
+    father_col = 'Father Name' if 'Father Name' in df_v.columns else ''
+    age_col = 'Age' if 'Age' in df_v.columns else ''
+    aadhar_col = 'Aadhar Number' if 'Aadhar Number' in df_v.columns else ''
+    hno_col = 'H.NO. Residentional H.No' if 'H.NO. Residentional H.No' in df_v.columns else ''
+    dist_col = 'DISTRICT NAME' if 'DISTRICT NAME' in df_v.columns else ''
+    geo_col = 'GEO TAG NUMBER' if 'GEO TAG NUMBER' in df_v.columns else ''
+    mobile_col = 'Contact Number' if 'Contact Number' in df_v.columns else ''
+    acc_col = 'Bank Account Number' if 'Bank Account Number' in df_v.columns else ''
+    bank_col = 'Bank Name' if 'Bank Name' in df_v.columns else ''
+    ifsc_col = 'IFSC code' if 'IFSC code' in df_v.columns else ''
+    rd1_col = 'RD 1' if 'RD 1' in df_v.columns else ''
+    rd2_col = 'RD 2' if 'RD 2' in df_v.columns else ''
+    wages_col = 'MONTHLY WAGES' if 'MONTHLY WAGES' in df_v.columns else ''
+    percent_wages = '8% Of Monthly Wages' if '8% Of Monthly Wages' in df_v.columns else ''
+
+    return pd.DataFrame({
+        'Sl. No.': range(1, len(df_v) + 1),
+        'Name of the beneficiary': df_v[name_col] if name_col else '',
+        'Profession/Activity': df_v[profession_col].fillna('') if profession_col else '',
+        'Father / Husband Name': df_v[father_col].fillna('') if father_col else '',
+        'Age': df_v[age_col] if age_col else '',
+        'Aadhar No.': df_v[aadhar_col].apply(format_acc) if aadhar_col else '',
+        'Address - H.No. & Street': df_v[hno_col].fillna('') if hno_col else '',
+        'Address - Village & Mandal': df_v['Village_Mandal'],
+        'Address - District': df_v[dist_col].fillna('') if dist_col else '',
+        'Geo-tag Number': df_v[geo_col].fillna('') if geo_col else '',
+        'Mobile No.': df_v[mobile_col].apply(format_acc) if mobile_col else '',
+        'Date of Enrollment into the Scheme': df_v['Date_of_Enrollment'],
+        'SB A/c No.': df_v[acc_col].apply(format_acc) if acc_col else '',
+        'Name of the Bank & Branch Location': df_v[bank_col].fillna('') if bank_col else '',
+        'IFSC Code': df_v[ifsc_col].fillna('') if ifsc_col else '',
+        'RD A/c No.1': df_v[rd1_col].apply(format_acc) if rd1_col else '',
+        'RD A/c No.2': df_v[rd2_col].apply(format_acc) if rd2_col else '',
+        'Declared wages earned per month': df_v[wages_col].fillna('') if wages_col else '',
+        'Weaver contribution 8%': df_v[percent_wages].fillna('') if percent_wages else '',
+        'Govt. contribution 8%': df_v['_MONTH_GOVT_SHARE'].fillna('') if '_MONTH_GOVT_SHARE' in df_v.columns else ''
+    })
+
+
+def parse_request_params():
+    data = request.get_json(silent=True) or request.form or {}
+    try:
+        target_month = int(data.get('month', 1))
+    except (ValueError, TypeError):
+        target_month = 1
+    if target_month < 1 or target_month > 24:
+        target_month = 1
+
+    filter_mode = str(data.get('filter_mode', 'all')).strip().lower()
+    if filter_mode not in ('all', 'govt_share_gt_0'):
+        filter_mode = 'all'
+
+    return target_month, filter_mode
+
 
 # ==========================================
 # 1. FORM III-A (Powerloom Weavers Report)
 # ==========================================
 @reports_bp.route('/api/generate-form-iiia', methods=['POST'])
 def generate_form_iiia():
-    df_thrift = None
     try:
-        data = request.get_json() if request.is_json else request.form
-        target_month = int(data.get('month', 1))
-        
-        from app import MONTH_MAPPING
-        df_thrift, sh = get_thrift_dataframe()
-        if df_thrift is None or df_thrift.empty:
+        target_month, filter_mode = parse_request_params()
+        df_base, sh = get_thrift_dataframe()
+        if df_base is None or df_base.empty:
             return jsonify({'status': 'error', 'message': 'గూగుల్ షీట్‌లో త్రిఫ్ట్ డేటా అందుబాటులో లేదు!'}), 400
-            
-        selected_month_name, selected_year = MONTH_MAPPING.get(target_month, ('June', '2026'))
-        current_month_str = f"{selected_month_name}_{selected_year}"
-        
+
+        df_thrift = apply_beneficiary_filter(df_base, sh, target_month, filter_mode)
+        del df_base
+
+        if df_thrift.empty:
+            msg = 'ఎంచుకున్న నెలలో Govt_Share > 0 ఉన్న లబ్ధిదారులు ఎవరూ లేరు!' if filter_mode == 'govt_share_gt_0' else 'రిపోర్ట్ చేయడానికి డేటా లేదు!'
+            return jsonify({'status': 'error', 'message': msg}), 400
+
+        selected_month_name, selected_year = MONTH_MAPPING_24.get(target_month, ('June', '2026'))
+        suffix_mode = "GovtShare_GT_0" if filter_mode == 'govt_share_gt_0' else "All_Sent"
+        current_month_str = f"{selected_month_name}_{selected_year}_{suffix_mode}"
+
         template_path = os.path.join(TEMPLATE_DIR, "Forms III, IV & V under Powerloom Thrift Scheme.xlsx")
         output_filename = f"FORM_III_A_Powerloom_Weavers_Report_{current_month_str}.xlsx"
         output_path = os.path.join(OUTPUT_DIR, output_filename)
@@ -84,71 +375,14 @@ def generate_form_iiia():
         df_weavers.reset_index(drop=True, inplace=True)
 
         if df_weavers.empty:
-            return jsonify({'status': 'error', 'message': 'రిపోర్ట్ చేయడానికి ఎలాంటి పవర్లూమ్ వీవర్ రికార్డులు కనుగొనబడలేదు!'}), 400
+            return jsonify({'status': 'error', 'message': 'ఎంచుకున్న ఫిల్టర్ ప్రకారం పవర్లూమ్ వీవర్ రికార్డులు కనుగొనబడలేదు!'}), 400
 
-        father_col = 'Father Name' if 'Father Name' in df_weavers.columns else ''
-        hno_col = 'H.NO. Residentional H.No' if 'H.NO. Residentional H.No' in df_weavers.columns else ''
-        vill_col = 'VILLAGE NAME' if 'VILLAGE NAME' in df_weavers.columns else ''
-        mandal_col = 'MANDAL NAME' if 'MANDAL NAME' in df_weavers.columns else ''
-        dist_col = 'DISTRICT NAME' if 'DISTRICT NAME' in df_weavers.columns else ''
-        acc_col = 'Bank Account Number' if 'Bank Account Number' in df_weavers.columns else ''
-        bank_col = 'Bank Name' if 'Bank Name' in df_weavers.columns else ''
-        ifsc_col = 'IFSC code' if 'IFSC code' in df_weavers.columns else ''
-        nom_col = 'Nominee Name' if 'Nominee Name' in df_weavers.columns else ''
-        rel_col = 'Relation' if 'Relation' in df_weavers.columns else ''
-
-        df_weavers['Father_Husband_Name'] = df_weavers[father_col].fillna('') if father_col else ''
-        df_weavers['Full_Address'] = (
-            (df_weavers[hno_col].fillna('').astype(str) + ", ") if hno_col else ""
-        ) + (
-            (df_weavers[vill_col].fillna('').astype(str) + ", ") if vill_col else ""
-        ) + (
-            (df_weavers[mandal_col].fillna('').astype(str) + ", ") if mandal_col else ""
-        ) + (
-            df_weavers[dist_col].fillna('').astype(str) if dist_col else ""
-        )
-
-        df_weavers['SB_Account_Details'] = (
-            "A/c: " + df_weavers[acc_col].fillna('').astype(str) +
-            ", Bank: " + df_weavers[bank_col].fillna('').astype(str) +
-            ", IFSC: " + df_weavers[ifsc_col].fillna('').astype(str) if (acc_col and bank_col and ifsc_col) else ''
-        )
-        df_weavers['Nominee_Details'] = (
-            "Name: " + df_weavers[nom_col].fillna('').astype(str) +
-            ", Rel: " + df_weavers[rel_col].fillna('').astype(str) if (nom_col and rel_col) else ''
-        )
-        df_weavers['Date_of_Enrollment'] = "01/06/2026"
-
-        name_col = 'Name Of Benificiary' if 'Name Of Benificiary' in df_weavers.columns else df_weavers.columns[1]
-        geo_col = 'GEO TAG NUMBER' if 'GEO TAG NUMBER' in df_weavers.columns else ''
-        aadhar_col = 'Aadhar Number' if 'Aadhar Number' in df_weavers.columns else ''
-        age_col = 'Age' if 'Age' in df_weavers.columns else ''
-        caste_col = 'Caste' if 'Caste' in df_weavers.columns else ''
-        mobile_col = 'Contact Number' if 'Contact Number' in df_weavers.columns else ''
-        wages_col = '8% Of Monthly Wages' if '8% Of Monthly Wages' in df_weavers.columns else ''
-
-        report_df = pd.DataFrame({
-            'Sl. No.': range(1, len(df_weavers) + 1),
-            'Name of the Powerloom Weaver': df_weavers[name_col],
-            'Whether belongs to MACS/SSI/ Individual': 'Individual',
-            'If Yes, Indicate Name of MAC/SSI': '',
-            'Geo Tagged Loom No.': df_weavers[geo_col].fillna('') if geo_col else '',
-            'Full Address': df_weavers['Full_Address'],
-            "Father's/Husband's Name": df_weavers['Father_Husband_Name'],
-            'Date of Enrollment': df_weavers['Date_of_Enrollment'],
-            'Aadhar No.': df_weavers[aadhar_col].apply(format_acc) if aadhar_col else '',
-            'Age as per Aadhar': df_weavers[age_col] if age_col else '',
-            'Caste': df_weavers[caste_col].fillna('BC') if caste_col else 'BC',
-            'Mobile No.': df_weavers[mobile_col].apply(format_acc) if mobile_col else '',
-            'Amount of Contribution (8% of wages)': df_weavers[wages_col] if wages_col else '',
-            'Amount of 8% contribution required from Govt': df_weavers[wages_col] if wages_col else '',
-            'S/B Account details': df_weavers['SB_Account_Details'],
-            'Nominee details': df_weavers['Nominee_Details']
-        })
+        df_weavers = build_common_address_and_details(df_weavers)
+        report_df = build_iiia_df(df_weavers)
 
         with pd.ExcelWriter(output_path, engine='openpyxl', mode='a', if_sheet_exists='overlay') as writer:
             report_df.to_excel(writer, sheet_name=target_sheet, startrow=7, startcol=0, header=False, index=False)
-        
+
         del df_thrift, df_weavers, report_df
         gc.collect()
 
@@ -167,17 +401,22 @@ def generate_form_iiia():
 @reports_bp.route('/api/generate-form-iiib', methods=['POST'])
 def generate_form_iiib():
     try:
-        data = request.get_json() if request.is_json else request.form
-        target_month = int(data.get('month', 1))
-        
-        from app import MONTH_MAPPING
-        df_thrift, sh = get_thrift_dataframe()
-        if df_thrift is None or df_thrift.empty:
+        target_month, filter_mode = parse_request_params()
+        df_base, sh = get_thrift_dataframe()
+        if df_base is None or df_base.empty:
             return jsonify({'status': 'error', 'message': 'గూగుల్ షీట్‌లో త్రిఫ్ట్ డేటా అందుబాటులో లేదు!'}), 400
-            
-        selected_month_name, selected_year = MONTH_MAPPING.get(target_month, ('June', '2026'))
-        current_month_str = f"{selected_month_name}_{selected_year}"
-        
+
+        df_thrift = apply_beneficiary_filter(df_base, sh, target_month, filter_mode)
+        del df_base
+
+        if df_thrift.empty:
+            msg = 'ఎంచుకున్న నెలలో Govt_Share > 0 ఉన్న లబ్ధిదారులు ఎవరూ లేరు!' if filter_mode == 'govt_share_gt_0' else 'రిపోర్ట్ చేయడానికి డేటా లేదు!'
+            return jsonify({'status': 'error', 'message': msg}), 400
+
+        selected_month_name, selected_year = MONTH_MAPPING_24.get(target_month, ('June', '2026'))
+        suffix_mode = "GovtShare_GT_0" if filter_mode == 'govt_share_gt_0' else "All_Sent"
+        current_month_str = f"{selected_month_name}_{selected_year}_{suffix_mode}"
+
         template_path = os.path.join(TEMPLATE_DIR, "Forms III, IV & V under Powerloom Thrift Scheme.xlsx")
         output_filename = f"FORM_III_B_Ancillary_Workers_Report_{current_month_str}.xlsx"
         output_path = os.path.join(OUTPUT_DIR, output_filename)
@@ -192,70 +431,14 @@ def generate_form_iiib():
         df_ancillary.reset_index(drop=True, inplace=True)
 
         if df_ancillary.empty:
-            return jsonify({'status': 'error', 'message': 'రిపోర్ట్ చేయడానికి ఎలాంటి అన్సిలరీ వర్కర్ రికార్డులు కనుగొనబడలేదు!'}), 400
+            return jsonify({'status': 'error', 'message': 'ఎంచుకున్న ఫిల్టర్ ప్రకారం అన్సిలరీ వర్కర్ రికార్డులు కనుగొనబడలేదు!'}), 400
 
-        father_col = 'Father Name' if 'Father Name' in df_ancillary.columns else ''
-        hno_col = 'H.NO. Residentional H.No' if 'H.NO. Residentional H.No' in df_ancillary.columns else ''
-        vill_col = 'VILLAGE NAME' if 'VILLAGE NAME' in df_ancillary.columns else ''
-        mandal_col = 'MANDAL NAME' if 'MANDAL NAME' in df_ancillary.columns else ''
-        dist_col = 'DISTRICT NAME' if 'DISTRICT NAME' in df_ancillary.columns else ''
-        acc_col = 'Bank Account Number' if 'Bank Account Number' in df_ancillary.columns else ''
-        bank_col = 'Bank Name' if 'Bank Name' in df_ancillary.columns else ''
-        ifsc_col = 'IFSC code' if 'IFSC code' in df_ancillary.columns else ''
-        nom_col = 'Nominee Name' if 'Nominee Name' in df_ancillary.columns else ''
-        rel_col = 'Relation' if 'Relation' in df_ancillary.columns else ''
-
-        df_ancillary['Father_Husband_Name'] = df_ancillary[father_col].fillna('') if father_col else ''
-        df_ancillary['Full_Address'] = (
-            (df_ancillary[hno_col].fillna('').astype(str) + ", ") if hno_col else ""
-        ) + (
-            (df_ancillary[vill_col].fillna('').astype(str) + ", ") if vill_col else ""
-        ) + (
-            (df_ancillary[mandal_col].fillna('').astype(str) + ", ") if mandal_col else ""
-        ) + (
-            df_ancillary[dist_col].fillna('').astype(str) if dist_col else ""
-        )
-
-        df_ancillary['SB_Account_Details'] = (
-            "A/c: " + df_ancillary[acc_col].fillna('').astype(str) +
-            ", Bank: " + df_ancillary[bank_col].fillna('').astype(str) +
-            ", IFSC: " + df_ancillary[ifsc_col].fillna('').astype(str) if (acc_col and bank_col and ifsc_col) else ''
-        )
-        df_ancillary['Nominee_Details'] = (
-            "Name: " + df_ancillary[nom_col].fillna('').astype(str) +
-            ", Rel: " + df_ancillary[rel_col].fillna('').astype(str) if (nom_col and rel_col) else ''
-        )
-        df_ancillary['Date_of_Enrollment'] = "01/06/2026"
-
-        name_col = 'Name Of Benificiary' if 'Name Of Benificiary' in df_ancillary.columns else df_ancillary.columns[1]
-        geo_col = 'GEO TAG NUMBER' if 'GEO TAG NUMBER' in df_ancillary.columns else ''
-        aadhar_col = 'Aadhar Number' if 'Aadhar Number' in df_ancillary.columns else ''
-        age_col = 'Age' if 'Age' in df_ancillary.columns else ''
-        caste_col = 'Caste' if 'Caste' in df_ancillary.columns else ''
-        mobile_col = 'Contact Number' if 'Contact Number' in df_ancillary.columns else ''
-        wages_col = '8% Of Monthly Wages' if '8% Of Monthly Wages' in df_ancillary.columns else ''
-
-        report_df = pd.DataFrame({
-            'Sl. No.': range(1, len(df_ancillary) + 1),
-            'Name of the Ancillary Worker': df_ancillary[name_col],
-            'Category of Ancillary Work': df_ancillary[profession_col],
-            'Geo Tagged Loom No.': df_ancillary[geo_col].fillna('') if geo_col else '',
-            'Full Address': df_ancillary['Full_Address'],
-            "Father's/Husband's Name": df_ancillary['Father_Husband_Name'],
-            'Date of Enrollment': df_ancillary['Date_of_Enrollment'],
-            'Aadhar No.': df_ancillary[aadhar_col].apply(format_acc) if aadhar_col else '',
-            'Age as per Aadhar': df_ancillary[age_col] if age_col else '',
-            'Caste': df_ancillary[caste_col].fillna('BC') if caste_col else 'BC',
-            'Mobile No.': df_ancillary[mobile_col].apply(format_acc) if mobile_col else '',
-            'Amount of Contribution (8% of wages)': df_ancillary[wages_col] if wages_col else '',
-            'Amount of 8% contribution required from Govt': df_ancillary[wages_col] if wages_col else '',
-            'S/B Account details': df_ancillary['SB_Account_Details'],
-            'Nominee details': df_ancillary['Nominee_Details']
-        })
+        df_ancillary = build_common_address_and_details(df_ancillary)
+        report_df = build_iiib_df(df_ancillary, profession_col)
 
         with pd.ExcelWriter(output_path, engine='openpyxl', mode='a', if_sheet_exists='overlay') as writer:
             report_df.to_excel(writer, sheet_name=target_sheet, startrow=7, startcol=0, header=False, index=False)
-        
+
         del df_thrift, df_ancillary, report_df
         gc.collect()
 
@@ -269,22 +452,27 @@ def generate_form_iiib():
 
 
 # ==========================================
-# 3. FORM V (All Beneficiaries Total Register)
+# 3. FORM V (Beneficiaries Register)
 # ==========================================
 @reports_bp.route('/api/generate-form-v', methods=['POST'])
 def generate_form_v():
     try:
-        data = request.get_json() if request.is_json else request.form
-        target_month = int(data.get('month', 1))
-        
-        from app import MONTH_MAPPING
-        df_thrift, sh = get_thrift_dataframe()
-        if df_thrift is None or df_thrift.empty:
+        target_month, filter_mode = parse_request_params()
+        df_base, sh = get_thrift_dataframe()
+        if df_base is None or df_base.empty:
             return jsonify({'status': 'error', 'message': 'గూగుల్ షీట్‌లో త్రిఫ్ట్ డేటా అందుబాటులో లేదు!'}), 400
-            
-        selected_month_name, selected_year = MONTH_MAPPING.get(target_month, ('June', '2026'))
-        current_month_str = f"{selected_month_name}_{selected_year}"
-        
+
+        df_v = apply_beneficiary_filter(df_base, sh, target_month, filter_mode)
+        del df_base
+
+        if df_v.empty:
+            msg = 'ఎంచుకున్న నెలలో Govt_Share > 0 ఉన్న లబ్ధిదారులు ఎవరూ లేరు!' if filter_mode == 'govt_share_gt_0' else 'రిపోర్ట్ చేయడానికి డేటా లేదు!'
+            return jsonify({'status': 'error', 'message': msg}), 400
+
+        selected_month_name, selected_year = MONTH_MAPPING_24.get(target_month, ('June', '2026'))
+        suffix_mode = "GovtShare_GT_0" if filter_mode == 'govt_share_gt_0' else "All_Sent"
+        current_month_str = f"{selected_month_name}_{selected_year}_{suffix_mode}"
+
         template_path = os.path.join(TEMPLATE_DIR, "Forms III, IV & V under Powerloom Thrift Scheme.xlsx")
         output_filename = f"FORM_V_Register_Report_{current_month_str}.xlsx"
         output_path = os.path.join(OUTPUT_DIR, output_filename)
@@ -294,96 +482,13 @@ def generate_form_v():
         target_sheet = next((s for s in wb_temp.sheetnames if "Form-V" in s or "Form V" in s), wb_temp.sheetnames[0])
         wb_temp.close()
 
-        try:
-            ws_trans = sh.worksheet("Transactions_Year1")
-            trans_rows = ws_trans.get_all_values()
-            df_trans = pd.DataFrame(trans_rows[1:], columns=trans_rows[0]) if len(trans_rows) > 1 else pd.DataFrame()
-            del trans_rows
-        except Exception:
-            df_trans = pd.DataFrame()
-
-        df_filtered = pd.DataFrame()
-        if not df_trans.empty and 'Govt_Share' in df_trans.columns and 'MONTH_NUMBER' in df_trans.columns:
-            df_trans['Govt_Share'] = pd.to_numeric(df_trans['Govt_Share'], errors='coerce').fillna(0)
-            df_trans['MONTH_NUMBER'] = pd.to_numeric(df_trans['MONTH_NUMBER'], errors='coerce')
-            
-            df_month_trans = df_trans[(df_trans['MONTH_NUMBER'] == target_month) & (df_trans['Govt_Share'] > 0)]
-            del df_trans
-            gc.collect()
-            
-            if not df_month_trans.empty and 'RD ACCOUNT_1 (Beneficiary Contribution)' in df_month_trans.columns and 'RD 1' in df_thrift.columns:
-                df_filtered = pd.merge(
-                    df_month_trans,
-                    df_thrift,
-                    left_on='RD ACCOUNT_1 (Beneficiary Contribution)',
-                    right_on='RD 1',
-                    how='inner',
-                    suffixes=('', '_THRIFT')
-                )
-                df_filtered = df_filtered.drop_duplicates(subset=['RD 1']).reset_index(drop=True)
-            del df_month_trans
-            gc.collect()
-
-        if df_filtered.empty:
-            df_filtered = df_thrift.copy()
-
-        df_v = df_filtered.copy()
-        df_v.reset_index(drop=True, inplace=True)
-        del df_filtered
-        gc.collect()
-        
-        vill_col = 'VILLAGE NAME' if 'VILLAGE NAME' in df_v.columns else ''
-        mandal_col = 'MANDAL NAME' if 'MANDAL NAME' in df_v.columns else ''
-        df_v['Village_Mandal'] = (
-            df_v[vill_col].fillna('').astype(str) + ", " + df_v[mandal_col].fillna('').astype(str) if (vill_col and mandal_col) else ''
-        )
-        df_v['Date_of_Enrollment'] = "01/06/2026"
-
-        name_col = 'Name Of Benificiary' if 'Name Of Benificiary' in df_v.columns else df_v.columns[1]
-        prof_col = 'Profession' if 'Profession' in df_v.columns else ''
-        father_col = 'Father Name' if 'Father Name' in df_v.columns else ''
-        age_col = 'Age' if 'Age' in df_v.columns else ''
-        aadhar_col = 'Aadhar Number' if 'Aadhar Number' in df_v.columns else ''
-        hno_col = 'H.NO. Residentional H.No' if 'H.NO. Residentional H.No' in df_v.columns else ''
-        dist_col = 'DISTRICT NAME' if 'DISTRICT NAME' in df_v.columns else ''
-        geo_col = 'GEO TAG NUMBER' if 'GEO TAG NUMBER' in df_v.columns else ''
-        mobile_col = 'Contact Number' if 'Contact Number' in df_v.columns else ''
-        acc_col = 'Bank Account Number' if 'Bank Account Number' in df_v.columns else ''
-        bank_col = 'Bank Name' if 'Bank Name' in df_v.columns else ''
-        ifsc_col = 'IFSC code' if 'IFSC code' in df_v.columns else ''
-        rd1_col = 'RD 1' if 'RD 1' in df_v.columns else ''
-        rd2_col = 'RD 2' if 'RD 2' in df_v.columns else ''
-        wages_col = 'MONTHLY WAGES' if 'MONTHLY WAGES' in df_v.columns else ''
-        percent_wages = '8% Of Monthly Wages' if '8% Of Monthly Wages' in df_v.columns else ''
-        govt_share = 'Govt_Share' if 'Govt_Share' in df_v.columns else ''
-
-        report_df = pd.DataFrame({
-            'Sl. No.': range(1, len(df_v) + 1),
-            'Name of the beneficiary': df_v[name_col] if name_col else '',
-            'Profession/Activity': df_v[prof_col].fillna('') if prof_col else '',
-            'Father / Husband Name': df_v[father_col].fillna('') if father_col else '',
-            'Age': df_v[age_col] if age_col else '',
-            'Aadhar No.': df_v[aadhar_col].apply(format_acc) if aadhar_col else '',
-            'Address - H.No. & Street': df_v[hno_col].fillna('') if hno_col else '',
-            'Address - Village & Mandal': df_v['Village_Mandal'],
-            'Address - District': df_v[dist_col].fillna('') if dist_col else '',
-            'Geo-tag Number': df_v[geo_col].fillna('') if geo_col else '',
-            'Mobile No.': df_v[mobile_col].apply(format_acc) if mobile_col else '',
-            'Date of Enrollment into the Scheme': df_v['Date_of_Enrollment'],
-            'SB A/c No.': df_v[acc_col].apply(format_acc) if acc_col else '',
-            'Name of the Bank & Branch Location': df_v[bank_col].fillna('') if bank_col else '',
-            'IFSC Code': df_v[ifsc_col].fillna('') if ifsc_col else '',
-            'RD A/c No.1': df_v[rd1_col].apply(format_acc) if rd1_col else '',
-            'RD A/c No.2': df_v[rd2_col].apply(format_acc) if rd2_col else '',
-            'Declared wages earned per month': df_v[wages_col].fillna('') if wages_col else '',
-            'Weaver contribution 8%': df_v[percent_wages].fillna('') if percent_wages else '',
-            'Govt. contribution 8%': df_v[govt_share].fillna('') if govt_share else ''
-        })
+        profession_col = 'Profession' if 'Profession' in df_v.columns else df_v.columns[0]
+        report_df = build_form_v_df(df_v, profession_col)
 
         with pd.ExcelWriter(output_path, engine='openpyxl', mode='a', if_sheet_exists='overlay') as writer:
             report_df.to_excel(writer, sheet_name=target_sheet, startrow=10, startcol=0, header=False, index=False)
-        
-        del df_thrift, df_v, report_df
+
+        del df_v, report_df
         gc.collect()
 
         return send_file(output_path, as_attachment=True, download_name=output_filename)
@@ -400,35 +505,47 @@ def generate_form_v():
 # ==========================================
 @reports_bp.route('/api/generate-all-reports', methods=['POST'])
 def generate_all_reports():
-    data = request.get_json() if request.is_json else request.form
-    target_month = int(data.get('month', 1))
-    
+    target_month, filter_mode = parse_request_params()
+
     job_id = str(uuid.uuid4())
     JOB_STATUS[job_id] = {'status': 'queued', 'message': 'జాబ్ క్యూలో ఉంది...'}
-    
-    thread = threading.Thread(target=background_generate_all_reports, args=(job_id, target_month))
+
+    thread = threading.Thread(
+        target=background_generate_all_reports,
+        args=(job_id, target_month, filter_mode)
+    )
     thread.daemon = True
     thread.start()
-    
+
     return jsonify({
         'status': 'started',
         'job_id': job_id,
         'message': 'మాస్టర్ రిపోర్ట్ జనరేషన్ బ్యాక్‌గ్రౌండ్‌లో ప్రారంభమైంది.'
     })
 
-def background_generate_all_reports(job_id, target_month):
+
+def background_generate_all_reports(job_id, target_month, filter_mode='all'):
     try:
         JOB_STATUS[job_id] = {'status': 'processing', 'message': 'డేటా లోడ్ అవుతోంది...'}
-        
-        from app import MONTH_MAPPING
-        df_thrift, sh = get_thrift_dataframe()
-        if df_thrift is None or df_thrift.empty:
+
+        df_base, sh = get_thrift_dataframe()
+        if df_base is None or df_base.empty:
             JOB_STATUS[job_id] = {'status': 'error', 'message': 'గూగుల్ షీట్‌లో త్రిఫ్ట్ డేటా అందుబాటులో లేదు!'}
             return
 
-        selected_month_name, selected_year = MONTH_MAPPING.get(target_month, ('June', '2026'))
-        current_month_str = f"{selected_month_name}_{selected_year}"
-        
+        df_thrift = apply_beneficiary_filter(df_base, sh, target_month, filter_mode)
+        del df_base
+        gc.collect()
+
+        if df_thrift.empty:
+            msg = 'ఎంచుకున్న నెలలో Govt_Share > 0 ఉన్న లబ్ధిదారులు ఎవరూ లేరు!' if filter_mode == 'govt_share_gt_0' else 'రిపోర్ట్ చేయడానికి డేటా లేదు!'
+            JOB_STATUS[job_id] = {'status': 'error', 'message': msg}
+            return
+
+        selected_month_name, selected_year = MONTH_MAPPING_24.get(target_month, ('June', '2026'))
+        suffix_mode = "GovtShare_GT_0" if filter_mode == 'govt_share_gt_0' else "All_Sent"
+        current_month_str = f"{selected_month_name}_{selected_year}_{suffix_mode}"
+
         template_path = os.path.join(TEMPLATE_DIR, "Forms III, IV & V under Powerloom Thrift Scheme.xlsx")
         output_filename = f"MASTER_Thrift_Scheme_All_Reports_{current_month_str}.xlsx"
         output_path = os.path.join(OUTPUT_DIR, output_filename)
@@ -441,190 +558,35 @@ def background_generate_all_reports(job_id, target_month):
         target_sheet_iiia = next((s for s in sheet_names if "IIIA Revised" in s or "Form IIIA" in s), None)
         target_sheet_iiib = next((s for s in sheet_names if "IIIB Revised" in s or "Form IIIB" in s), None)
         target_sheet_v = next((s for s in sheet_names if "Form-V" in s or "Form V" in s), None)
-        target_sheet_iv = next((s for s in sheet_names if "Form-IV" in s), None)
+        target_sheet_iv = next((s for s in sheet_names if "Form-IV" in s or "Form IV" in s), None)
         wb_temp.close()
 
         profession_col = 'Profession' if 'Profession' in df_thrift.columns else df_thrift.columns[0]
-        father_col = 'Father Name' if 'Father Name' in df_thrift.columns else ''
-        hno_col = 'H.NO. Residentional H.No' if 'H.NO. Residentional H.No' in df_thrift.columns else ''
-        vill_col = 'VILLAGE NAME' if 'VILLAGE NAME' in df_thrift.columns else ''
-        mandal_col = 'MANDAL NAME' if 'MANDAL NAME' in df_thrift.columns else ''
-        dist_col = 'DISTRICT NAME' if 'DISTRICT NAME' in df_thrift.columns else ''
-        acc_col = 'Bank Account Number' if 'Bank Account Number' in df_thrift.columns else ''
-        bank_col = 'Bank Name' if 'Bank Name' in df_thrift.columns else ''
-        ifsc_col = 'IFSC code' if 'IFSC code' in df_thrift.columns else ''
-        nom_col = 'Nominee Name' if 'Nominee Name' in df_thrift.columns else ''
-        rel_col = 'Relation' if 'Relation' in df_thrift.columns else ''
-        name_col = 'Name Of Benificiary' if 'Name Of Benificiary' in df_thrift.columns else df_thrift.columns[1]
-        geo_col = 'GEO TAG NUMBER' if 'GEO TAG NUMBER' in df_thrift.columns else ''
-        aadhar_col = 'Aadhar Number' if 'Aadhar Number' in df_thrift.columns else ''
-        age_col = 'Age' if 'Age' in df_thrift.columns else ''
-        caste_col = 'Caste' if 'Caste' in df_thrift.columns else ''
-        mobile_col = 'Contact Number' if 'Contact Number' in df_thrift.columns else ''
-        wages_col = '8% Of Monthly Wages' if '8% Of Monthly Wages' in df_thrift.columns else ''
 
         # 1. Form IIIA Processing
         JOB_STATUS[job_id] = {'status': 'processing', 'message': 'ఫారం III-A (పవర్లూమ్ వీవర్స్) ప్రాసెస్ చేయబడుతోంది...'}
         df_weavers = df_thrift[df_thrift[profession_col].astype(str).str.strip().str.upper() == 'POWER LOOM WEAVER'].copy()
         df_weavers.reset_index(drop=True, inplace=True)
+        weavers_count = len(df_weavers)
         report_df_iiia = pd.DataFrame()
         if not df_weavers.empty:
-            df_weavers['Father_Husband_Name'] = df_weavers[father_col].fillna('') if father_col else ''
-            df_weavers['Full_Address'] = (
-                (df_weavers[hno_col].fillna('').astype(str) + ", ") if hno_col else ""
-            ) + (
-                (df_weavers[vill_col].fillna('').astype(str) + ", ") if vill_col else ""
-            ) + (
-                (df_weavers[mandal_col].fillna('').astype(str) + ", ") if mandal_col else ""
-            ) + (
-                df_weavers[dist_col].fillna('').astype(str) if dist_col else ""
-            )
-            df_weavers['SB_Account_Details'] = (
-                "A/c: " + df_weavers[acc_col].fillna('').astype(str) +
-                ", Bank: " + df_weavers[bank_col].fillna('').astype(str) +
-                ", IFSC: " + df_weavers[ifsc_col].fillna('').astype(str) if (acc_col and bank_col and ifsc_col) else ''
-            )
-            df_weavers['Nominee_Details'] = (
-                "Name: " + df_weavers[nom_col].fillna('').astype(str) +
-                ", Rel: " + df_weavers[rel_col].fillna('').astype(str) if (nom_col and rel_col) else ''
-            )
-            df_weavers['Date_of_Enrollment'] = "01/06/2026"
-
-            report_df_iiia = pd.DataFrame({
-                'Sl. No.': range(1, len(df_weavers) + 1),
-                'Name of the Powerloom Weaver': df_weavers[name_col],
-                'Whether belongs to MACS/SSI/ Individual': 'Individual',
-                'If Yes, Indicate Name of MAC/SSI': '',
-                'Geo Tagged Loom No.': df_weavers[geo_col].fillna('') if geo_col else '',
-                'Full Address': df_weavers['Full_Address'],
-                "Father's/Husband's Name": df_weavers['Father_Husband_Name'],
-                'Date of Enrollment': df_weavers['Date_of_Enrollment'],
-                'Aadhar No.': df_weavers[aadhar_col].apply(format_acc) if aadhar_col else '',
-                'Age as per Aadhar': df_weavers[age_col] if age_col else '',
-                'Caste': df_weavers[caste_col].fillna('BC') if caste_col else 'BC',
-                'Mobile No.': df_weavers[mobile_col].apply(format_acc) if mobile_col else '',
-                'Amount of Contribution (8% of wages)': df_weavers[wages_col] if wages_col else '',
-                'Amount of 8% contribution required from Govt': df_weavers[wages_col] if wages_col else '',
-                'S/B Account details': df_weavers['SB_Account_Details'],
-                'Nominee details': df_weavers['Nominee_Details']
-            })
+            df_weavers = build_common_address_and_details(df_weavers)
+            report_df_iiia = build_iiia_df(df_weavers)
 
         # 2. Form IIIB Processing
         JOB_STATUS[job_id] = {'status': 'processing', 'message': 'ఫారం III-B (అన్సిలరీ వర్కర్స్) ప్రాసెస్ చేయబడుతోంది...'}
         df_ancillary = df_thrift[df_thrift[profession_col].astype(str).str.strip().str.upper() != 'POWER LOOM WEAVER'].copy()
         df_ancillary.reset_index(drop=True, inplace=True)
+        ancillary_count = len(df_ancillary)
         report_df_iiib = pd.DataFrame()
         if not df_ancillary.empty:
-            df_ancillary['Father_Husband_Name'] = df_ancillary[father_col].fillna('') if father_col else ''
-            df_ancillary['Full_Address'] = (
-                (df_ancillary[hno_col].fillna('').astype(str) + ", ") if hno_col else ""
-            ) + (
-                (df_ancillary[vill_col].fillna('').astype(str) + ", ") if vill_col else ""
-            ) + (
-                (df_ancillary[mandal_col].fillna('').astype(str) + ", ") if mandal_col else ""
-            ) + (
-                df_ancillary[dist_col].fillna('').astype(str) if dist_col else ""
-            )
-            df_ancillary['SB_Account_Details'] = (
-                "A/c: " + df_ancillary[acc_col].fillna('').astype(str) +
-                ", Bank: " + df_ancillary[bank_col].fillna('').astype(str) +
-                ", IFSC: " + df_ancillary[ifsc_col].fillna('').astype(str) if (acc_col and bank_col and ifsc_col) else ''
-            )
-            df_ancillary['Nominee_Details'] = (
-                "Name: " + df_ancillary[nom_col].fillna('').astype(str) +
-                ", Rel: " + df_ancillary[rel_col].fillna('').astype(str) if (nom_col and rel_col) else ''
-            )
-            df_ancillary['Date_of_Enrollment'] = "01/06/2026"
-
-            report_df_iiib = pd.DataFrame({
-                'Sl. No.': range(1, len(df_ancillary) + 1),
-                'Name of the Ancillary Worker': df_ancillary[name_col],
-                'Category of Ancillary Work': df_ancillary[profession_col],
-                'Geo Tagged Loom No.': df_ancillary[geo_col].fillna('') if geo_col else '',
-                'Full Address': df_ancillary['Full_Address'],
-                "Father's/Husband's Name": df_ancillary['Father_Husband_Name'],
-                'Date of Enrollment': df_ancillary['Date_of_Enrollment'],
-                'Aadhar No.': df_ancillary[aadhar_col].apply(format_acc) if aadhar_col else '',
-                'Age as per Aadhar': df_ancillary[age_col] if age_col else '',
-                'Caste': df_ancillary[caste_col].fillna('BC') if caste_col else 'BC',
-                'Mobile No.': df_ancillary[mobile_col].apply(format_acc) if mobile_col else '',
-                'Amount of Contribution (8% of wages)': df_ancillary[wages_col] if wages_col else '',
-                'Amount of 8% contribution required from Govt': df_ancillary[wages_col] if wages_col else '',
-                'S/B Account details': df_ancillary['SB_Account_Details'],
-                'Nominee details': df_ancillary['Nominee_Details']
-            })
+            df_ancillary = build_common_address_and_details(df_ancillary)
+            report_df_iiib = build_iiib_df(df_ancillary, profession_col)
 
         # 3. Form V Processing
         JOB_STATUS[job_id] = {'status': 'processing', 'message': 'ఫారం V (టోటల్ రిజిస్టర్) ప్రాసెస్ చేయబడుతోంది...'}
-        try:
-            ws_trans = sh.worksheet("Transactions_Year1")
-            trans_rows = ws_trans.get_all_values()
-            df_trans = pd.DataFrame(trans_rows[1:], columns=trans_rows[0]) if len(trans_rows) > 1 else pd.DataFrame()
-            del trans_rows
-        except Exception:
-            df_trans = pd.DataFrame()
-
-        df_filtered = pd.DataFrame()
-        if not df_trans.empty and 'Govt_Share' in df_trans.columns and 'MONTH_NUMBER' in df_trans.columns:
-            df_trans['Govt_Share'] = pd.to_numeric(df_trans['Govt_Share'], errors='coerce').fillna(0)
-            df_trans['MONTH_NUMBER'] = pd.to_numeric(df_trans['MONTH_NUMBER'], errors='coerce')
-            
-            df_month_trans = df_trans[(df_trans['MONTH_NUMBER'] == target_month) & (df_trans['Govt_Share'] > 0)]
-            del df_trans
-            gc.collect()
-            
-            if not df_month_trans.empty and 'RD ACCOUNT_1 (Beneficiary Contribution)' in df_month_trans.columns and 'RD 1' in df_thrift.columns:
-                df_filtered = pd.merge(
-                    df_month_trans,
-                    df_thrift,
-                    left_on='RD ACCOUNT_1 (Beneficiary Contribution)',
-                    right_on='RD 1',
-                    how='inner',
-                    suffixes=('', '_THRIFT')
-                )
-                df_filtered = df_filtered.drop_duplicates(subset=['RD 1']).reset_index(drop=True)
-            del df_month_trans
-            gc.collect()
-
-        if df_filtered.empty:
-            df_filtered = df_thrift.copy()
-
-        df_v = df_filtered.copy()
-        df_v.reset_index(drop=True, inplace=True)
-        del df_filtered
-        gc.collect()
-
-        df_v['Village_Mandal'] = (
-            df_v[vill_col].fillna('').astype(str) + ", " + df_v[mandal_col].fillna('').astype(str) if (vill_col and mandal_col) else ''
-        )
-        df_v['Date_of_Enrollment'] = "01/06/2026"
-        rd1_col = 'RD 1' if 'RD 1' in df_v.columns else ''
-        rd2_col = 'RD 2' if 'RD 2' in df_v.columns else ''
-        wages_monthly_col = 'MONTHLY WAGES' if 'MONTHLY WAGES' in df_v.columns else ''
-        govt_share = 'Govt_Share' if 'Govt_Share' in df_v.columns else ''
-
-        report_df_v = pd.DataFrame({
-            'Sl. No.': range(1, len(df_v) + 1),
-            'Name of the beneficiary': df_v[name_col] if name_col else '',
-            'Profession/Activity': df_v[profession_col].fillna('') if profession_col else '',
-            'Father / Husband Name': df_v[father_col].fillna('') if father_col else '',
-            'Age': df_v[age_col] if age_col else '',
-            'Aadhar No.': df_v[aadhar_col].apply(format_acc) if aadhar_col else '',
-            'Address - H.No. & Street': df_v[hno_col].fillna('') if hno_col else '',
-            'Address - Village & Mandal': df_v['Village_Mandal'],
-            'Address - District': df_v[dist_col].fillna('') if dist_col else '',
-            'Geo-tag Number': df_v[geo_col].fillna('') if geo_col else '',
-            'Mobile No.': df_v[mobile_col].apply(format_acc) if mobile_col else '',
-            'Date of Enrollment into the Scheme': df_v['Date_of_Enrollment'],
-            'SB A/c No.': df_v[acc_col].apply(format_acc) if acc_col else '',
-            'Name of the Bank & Branch Location': df_v[bank_col].fillna('') if bank_col else '',
-            'IFSC Code': df_v[ifsc_col].fillna('') if ifsc_col else '',
-            'RD A/c No.1': df_v[rd1_col].apply(format_acc) if rd1_col else '',
-            'RD A/c No.2': df_v[rd2_col].apply(format_acc) if rd2_col else '',
-            'Declared wages earned per month': df_v[wages_monthly_col].fillna('') if wages_monthly_col else '',
-            'Weaver contribution 8%': df_v[wages_col].fillna('') if wages_col else '',
-            'Govt. contribution 8%': df_v[govt_share].fillna('') if govt_share else ''
-        })
+        df_v = df_thrift.copy().reset_index(drop=True)
+        report_df_v = build_form_v_df(df_v, profession_col)
 
         JOB_STATUS[job_id] = {'status': 'processing', 'message': 'ఎక్సెల్ ఫైల్‌లో డేటా రాయబడుతోంది...'}
 
@@ -640,20 +602,16 @@ def background_generate_all_reports(job_id, target_month):
         if target_sheet_iv:
             wb_out = openpyxl.load_workbook(output_path)
             ws_iv = wb_out[target_sheet_iv]
-            weavers_count = len(df_weavers)
-            ancillary_count = len(df_ancillary)
-            
             for col_idx in [3, 4, 6, 7, 9, 10, 12, 13]:
                 ws_iv.cell(row=9, column=col_idx).value = weavers_count if col_idx % 2 != 0 else ancillary_count
-            
             wb_out.save(output_path)
             wb_out.close()
-        
-        del df_thrift, df_weavers, df_ancillary, df_v
+
+        del df_thrift, df_weavers, df_ancillary, df_v, report_df_iiia, report_df_iiib, report_df_v
         gc.collect()
 
         JOB_STATUS[job_id] = {
-            'status': 'completed', 
+            'status': 'completed',
             'message': 'అన్ని రిపోర్ట్‌లు విజయవంతంగా తయారయ్యాయి!',
             'download_url': f'/api/download-report/{output_filename}'
         }
@@ -664,14 +622,17 @@ def background_generate_all_reports(job_id, target_month):
     finally:
         gc.collect()
 
+
 @reports_bp.route('/api/report-job-status/<job_id>', methods=['GET'])
 def report_job_status(job_id):
     status_info = JOB_STATUS.get(job_id, {'status': 'not_found', 'message': 'జాబ్ కనుగొనబడలేదు.'})
     return jsonify(status_info)
 
+
 @reports_bp.route('/api/download-report/<filename>', methods=['GET'])
 def download_report_file(filename):
-    file_path = os.path.join(OUTPUT_DIR, filename)
+    safe_name = os.path.basename(filename)
+    file_path = os.path.join(OUTPUT_DIR, safe_name)
     if os.path.exists(file_path):
-        return send_file(file_path, as_attachment=True, download_name=filename)
+        return send_file(file_path, as_attachment=True, download_name=safe_name)
     return jsonify({'status': 'error', 'message': 'ఫైల్ కనుగొనబడలేదు లేదా గడువు ముగిసింది.'}), 404
