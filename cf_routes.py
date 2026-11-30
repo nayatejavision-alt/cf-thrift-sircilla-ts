@@ -2388,3 +2388,226 @@ def cf_bulk_upload_thrift():
         jsonify({'status': 'error', 'message': f'బల్క్ ప్రాసెస్ లోపం: {str(e)}'}),
         500,
     )
+
+# ==============================================================================
+# 6. DYNAMIC MULTI-SHEET EXCEL MERGER TOOL (PREVIEW + MERGE & DOWNLOAD)
+# ==============================================================================
+@cf_bp.route('/cf/preview-excel-sheets', methods=['POST'])
+def cf_preview_excel_sheets():
+  """అప్‌లోడ్ చేసిన ఎక్సెల్ ఫైల్‌లోని ట్యాబ్‌ల పేర్లు మరియు మొదటి 15 రోల ప్రివ్యూ ఇస్తుంది."""
+  if not session.get('cf_logged_in'):
+    return (
+        jsonify({'status': 'error', 'message': 'దయచేసి లాగిన్ అవ్వండి!'}),
+        401,
+    )
+
+  try:
+    if 'merge_file' not in request.files:
+      return jsonify(
+          {'status': 'error', 'message': 'దయచేసి ఎక్సెల్ ఫైల్ అప్‌లోడ్ చేయండి!'}
+      )
+
+    f = request.files['merge_file']
+    if not f or not f.filename:
+      return jsonify({'status': 'error', 'message': 'ఫైల్ ఎంచుకోలేదు!'})
+
+    fname = f.filename.lower()
+    if not fname.endswith(('.xlsx', '.xls')):
+      return jsonify({
+          'status': 'error',
+          'message': 'దయచేసి .xlsx లేదా .xls ఫైల్ మాత్రమే అప్‌లోడ్ చేయండి!',
+      })
+
+    xl = pd.ExcelFile(f)
+    sheet_names = xl.sheet_names
+    if not sheet_names:
+      return jsonify(
+          {'status': 'error', 'message': 'ఈ ఎక్సెల్ ఫైల్‌లో ట్యాబ్‌లు లేవు!'}
+      )
+
+    preview_sheet = str(request.form.get('preview_sheet', '')).strip()
+    if preview_sheet not in sheet_names:
+      preview_sheet = sheet_names[0]
+
+    # మొదటి 15 రోలను హెడర్ లేకుండా చదవడం (యూజర్ హెడర్ రో ఎంచుకోవడానికి)
+    df_prev = pd.read_excel(
+        xl, sheet_name=preview_sheet, header=None, nrows=15, dtype=str
+    )
+    df_prev = df_prev.fillna('')
+
+    preview_rows = []
+    for idx, row in df_prev.iterrows():
+      preview_rows.append({
+          'row_num': idx + 1,  # 1-based Excel Row Number
+          'cells': [clean_str_cell(c) for c in row.tolist()],
+      })
+
+    return jsonify({
+        'status': 'success',
+        'sheet_names': sheet_names,
+        'active_preview_sheet': preview_sheet,
+        'preview_rows': preview_rows,
+    })
+
+  except Exception as e:
+    return (
+        jsonify(
+            {'status': 'error', 'message': f'ఫైల్ ప్రివ్యూ లోపం: {str(e)}'}
+        ),
+        500,
+    )
+
+
+@cf_bp.route('/cf/merge-excel-sheets-download', methods=['POST'])
+def cf_merge_excel_sheets_download():
+  """ఎంచుకున్న హెడర్ రో ఆధారంగా అన్ని ట్యాబ్‌ల డేటాను ఒకే ఎక్సెల్ షీట్‌గా డౌన్‌లోడ్ చేస్తుంది."""
+  if not session.get('cf_logged_in'):
+    return (
+        jsonify({'status': 'error', 'message': 'దయచేసి లాగిన్ అవ్వండి!'}),
+        401,
+    )
+
+  try:
+    if 'merge_file' not in request.files:
+      return 'దయచేసి ఎక్సెల్ ఫైల్ అప్‌లోడ్ చేయండి.', 400
+
+    f = request.files['merge_file']
+    if not f or not f.filename:
+      return 'ఫైల్ ఎంచుకోలేదు.', 400
+
+    header_row_num = int(request.form.get('header_row_num', 1))
+    if header_row_num < 1:
+      header_row_num = 1
+    header_idx = header_row_num - 1  # 0-based index for pandas
+
+    selected_sheets = request.form.getlist('selected_sheets')
+    include_source_col = request.form.get('include_source_col') == '1'
+    skip_empty_rows = request.form.get('skip_empty_rows', '1') == '1'
+
+    xl = pd.ExcelFile(f)
+    target_sheets = [s for s in xl.sheet_names if s in selected_sheets]
+    if not target_sheets:
+      target_sheets = xl.sheet_names
+
+    merged_frames = []
+    sheet_summary = []
+
+    for s_name in target_sheets:
+      try:
+        df_sheet = pd.read_excel(
+            xl, sheet_name=s_name, header=header_idx, dtype=str
+        )
+      except Exception:
+        sheet_summary.append({
+            'Sheet_Name': s_name,
+            'Rows_Merged': 0,
+            'Status': 'Skipped (Insufficient Rows)',
+        })
+        continue
+
+      if df_sheet.empty:
+        sheet_summary.append(
+            {'Sheet_Name': s_name, 'Rows_Merged': 0, 'Status': 'Empty Sheet'}
+        )
+        continue
+
+      # కాలమ్ పేర్లను శుభ్రం చేయడం మరియు డూప్లికేట్ కాలమ్ పేర్లను సరిచేయడం
+      clean_cols = []
+      seen_cols = {}
+      for idx_c, col_val in enumerate(df_sheet.columns.tolist()):
+        c_str = str(col_val).strip() if col_val is not None else ''
+        if not c_str or c_str.lower().startswith('unnamed:') or c_str.lower() == 'nan':
+          c_str = f'Column_{idx_c + 1}'
+        if c_str in seen_cols:
+          seen_cols[c_str] += 1
+          c_str = f'{c_str}_{seen_cols[c_str]}'
+        else:
+          seen_cols[c_str] = 0
+        clean_cols.append(c_str)
+
+      df_sheet.columns = clean_cols
+
+      # ప్రతి సెల్ విలువను క్లీన్ చేయడం (.0 తొలగించడం మొదలైనవి)
+      for c in df_sheet.columns:
+        df_sheet[c] = df_sheet[c].apply(clean_str_cell)
+
+      # పూర్తిగా ఖాళీగా ఉన్న రోలను తొలగించడం
+      if skip_empty_rows:
+        df_sheet = df_sheet[
+            df_sheet.apply(lambda r: any(str(v).strip() != '' for v in r), axis=1)
+        ].copy()
+
+      # మళ్ళీ హెడర్ పేరు రిపీట్ అయిన రోలను తొలగించడం
+      if len(df_sheet.columns) > 0:
+        first_col = df_sheet.columns[0]
+        df_sheet = df_sheet[
+            df_sheet[first_col].astype(str).str.strip().str.lower()
+            != first_col.lower()
+        ].copy()
+
+      row_count = len(df_sheet)
+      if row_count > 0:
+        if include_source_col:
+          df_sheet.insert(0, 'Source_Sheet_Name', s_name)
+        merged_frames.append(df_sheet)
+        sheet_summary.append({
+            'Sheet_Name': s_name,
+            'Rows_Merged': row_count,
+            'Status': 'Merged Successfully',
+        })
+      else:
+        sheet_summary.append({
+            'Sheet_Name': s_name,
+            'Rows_Merged': 0,
+            'Status': 'No Data Rows After Header',
+        })
+
+    if not merged_frames:
+      return (
+          'ఎంచుకున్న హెడర్ రో తర్వాత ఏ ట్యాబ్‌లోనూ డేటా కనుగొనబడలేదు. దయచేసి సరైన రో నంబర్'
+          ' ఎంచుకోండి.',
+          400,
+      )
+
+    df_final = pd.concat(merged_frames, ignore_index=True).fillna('')
+
+    # అవుట్‌పుట్ Excel ఫైల్ తయారు చేయడం
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine='openpyxl') as writer:
+      df_final.to_excel(writer, sheet_name='Combined_Master_Data', index=False)
+      pd.DataFrame(sheet_summary).to_excel(
+          writer, sheet_name='Merge_Summary', index=False
+      )
+
+      # హెడర్ స్టైలింగ్ మరియు కాలమ్ వెడల్పు సర్దుబాటు
+      header_font = Font(name='Arial', size=10, bold=True, color='FFFFFF')
+      header_fill = PatternFill(
+          start_color='0F766E', end_color='0F766E', fill_type='solid'
+      )
+
+      for s_title in ['Combined_Master_Data', 'Merge_Summary']:
+        ws = writer.book[s_title]
+        ws.freeze_panes = 'A2'
+        for col_idx in range(1, ws.max_column + 1):
+          cell = ws.cell(row=1, column=col_idx)
+          cell.font = header_font
+          cell.fill = header_fill
+          col_letter = get_column_letter(col_idx)
+          ws.column_dimensions[col_letter].width = max(
+              len(str(cell.value or '')) + 5, 16
+          )
+
+    buf.seek(0)
+    base_name = os.path.splitext(f.filename)[0]
+    ts = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+    return send_file(
+        buf,
+        as_attachment=True,
+        download_name=f'{base_name}_All_Sheets_Merged_{ts}.xlsx',
+        mimetype=(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ),
+    )
+
+  except Exception as e:
+    return f'ఎక్సెల్ మెర్జ్ చేయడంలో లోపం: {str(e)}', 500
