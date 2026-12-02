@@ -1062,158 +1062,102 @@
             return '';
         }
 
-        async function handleCapturedImage(event) {
-            const file = event.target.files && event.target.files[0];
-            if (!file || !activeScanTarget.element) return;
+async function handleCapturedImage(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file || !activeScanTarget.element) return;
 
-            const fieldName = activeScanTarget.fieldName;
-            const isNomineeScan = (fieldName === 'Nominee Aadhar');
-            const isBeneficiaryScan = (fieldName === 'Aadhar Number');
-            const isAddressScan = (fieldName === 'Residential Address');
-            const isDigitOnlyField = (fieldName === 'Contact Number' || fieldName === 'Bank Account Number');
+    const fieldName = activeScanTarget.fieldName;
+    const isNomineeScan = (fieldName === 'Nominee Aadhar');
+    const isBeneficiaryScan = (fieldName === 'Aadhar Number');
+    const isAddressScan = (fieldName === 'Residential Address');
+    const isDigitOnlyField = (fieldName === 'Contact Number' || fieldName === 'Bank Account Number');
 
-            document.getElementById('ocrModalTitle').textContent = `✨ ${fieldName} - AI స్కాన్ ప్రివ్యూ`;
-            document.getElementById('ocrStatusBox').className = 'alert alert-info py-2 small mb-3 d-flex align-items-center gap-2';
-            document.getElementById('ocrSpinner').style.display = 'inline-block';
-            document.getElementById('ocrStatusText').textContent = 'AI Vision ద్వారా ఫోటోను చదువుతోంది...';
-            document.getElementById('ocrCandidatesSection').style.display = 'none';
-            document.getElementById('ocrCandidatesList').innerHTML = '';
-            document.getElementById('ocrManualPickInput').value = '';
-            document.getElementById('ocrManualNumberBox').style.display = isAddressScan ? 'none' : 'block';
-            document.getElementById('ocrDetailsPreviewBox').style.display = isDigitOnlyField ? 'none' : 'block';
+    document.getElementById('ocrModalTitle').textContent = `⚡ ${fieldName} - సొంత OCR ప్రివ్యూ`;
+    document.getElementById('ocrStatusBox').className = 'alert alert-info py-2 small mb-3 d-flex align-items-center gap-2';
+    document.getElementById('ocrSpinner').style.display = 'inline-block';
+    document.getElementById('ocrStatusText').textContent = 'మీ సొంత Python OCR API ద్వారా ఫోటో చదువుతోంది...';
+    document.getElementById('ocrCandidatesSection').style.display = 'none';
+    document.getElementById('ocrCandidatesList').innerHTML = '';
+    document.getElementById('ocrManualPickInput').value = '';
+    document.getElementById('ocrManualNumberBox').style.display = isAddressScan ? 'none' : 'block';
+    document.getElementById('ocrDetailsPreviewBox').style.display = isDigitOnlyField ? 'none' : 'block';
 
-            document.getElementById('prevNameCol').style.display = (isBeneficiaryScan || isNomineeScan) ? 'block' : 'none';
-            document.getElementById('prevDobCol').style.display = (isBeneficiaryScan || isNomineeScan) ? 'block' : 'none';
-            document.getElementById('prevFatherCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
-            document.getElementById('prevHnoCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
-            document.getElementById('prevVillageCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
-            document.getElementById('prevMandalCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
-            document.getElementById('prevDistrictCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
+    document.getElementById('prevNameCol').style.display = (isBeneficiaryScan || isNomineeScan) ? 'block' : 'none';
+    document.getElementById('prevDobCol').style.display = (isBeneficiaryScan || isNomineeScan) ? 'block' : 'none';
+    document.getElementById('prevFatherCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
+    document.getElementById('prevHnoCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
+    document.getElementById('prevVillageCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
+    document.getElementById('prevMandalCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
+    document.getElementById('prevDistrictCol').style.display = (isBeneficiaryScan || isAddressScan) ? 'block' : 'none';
 
-            ['prev_name', 'prev_dob', 'prev_father', 'prev_hno', 'prev_village', 'prev_mandal', 'prev_district'].forEach(id => {
-                document.getElementById(id).value = '';
-            });
+    ['prev_name', 'prev_dob', 'prev_father', 'prev_hno', 'prev_village', 'prev_mandal', 'prev_district'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
 
-            if (ocrModalInstance) ocrModalInstance.show();
+    if (ocrModalInstance) ocrModalInstance.show();
 
-            try {
-                const base64Img = await fileToMemorySafeBase64(file, 1024);
-                const aiResp = await fetch('/cf/ai-ocr', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ image_base64: base64Img, scan_type: fieldName })
+    try {
+        // మెమొరీ సేఫ్‌గా 1100px కి రీసైజ్ చేసి Blob రూపంలో నేరుగా Python API కి పంపడం
+        const bitmap = await createImageBitmap(file, { resizeWidth: 1100, resizeQuality: 'high' });
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        canvas.getContext('2d').drawImage(bitmap, 0, 0);
+        bitmap.close();
+
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+        canvas.width = 0;
+        canvas.height = 0;
+
+        const formData = new FormData();
+        formData.append('image', blob, 'scan.jpg');
+        formData.append('scan_type', fieldName);
+
+        const resp = await fetch('/api/v1/extract-doc', {
+            method: 'POST',
+            body: formData
+        });
+        const res = await resp.json();
+
+        document.getElementById('ocrSpinner').style.display = 'none';
+
+        if (res.status === 'success' && res.extracted) {
+            const ext = res.extracted;
+            document.getElementById('ocrStatusBox').className = 'alert alert-success py-2 small mb-3';
+            document.getElementById('ocrStatusText').textContent = '✅ స్కాన్ పూర్తయింది! వివరాలను సరిచూసుకొని "అన్నీ ఫారమ్‌లో వేయి" నొక్కండి:';
+
+            document.getElementById('ocrManualPickInput').value = ext.number || '';
+
+            if (Array.isArray(ext.candidates) && ext.candidates.length > 1) {
+                document.getElementById('ocrCandidatesSection').style.display = 'block';
+                const listContainer = document.getElementById('ocrCandidatesList');
+                ext.candidates.forEach(num => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-outline-primary candidate-chip fw-bold';
+                    btn.textContent = num;
+                    btn.onclick = () => { document.getElementById('ocrManualPickInput').value = num; };
+                    listContainer.appendChild(btn);
                 });
-                const aiResult = await aiResp.json();
-
-                if (aiResult.status === 'success' && aiResult.extracted) {
-                    const ext = aiResult.extracted;
-                    document.getElementById('ocrSpinner').style.display = 'none';
-                    document.getElementById('ocrStatusBox').className = 'alert alert-success py-2 small mb-3';
-                    document.getElementById('ocrStatusText').textContent = '✨ AI స్కాన్ పూర్తయింది! వివరాలను సరిచూసుకొని "అన్నీ ఫారమ్‌లో వేయి" నొక్కండి:';
-
-                    let pickedNum = (ext.number || '').replace(/\D/g, '');
-                    if (!pickedNum) {
-                        if (fieldName === 'Aadhar Number') pickedNum = (ext.id_number || '').replace(/\D/g, '');
-                        else if (fieldName === 'Nominee Aadhar') pickedNum = (ext.nominee_id || '').replace(/\D/g, '');
-                        else if (fieldName === 'Contact Number') pickedNum = (ext.mobile || '').replace(/\D/g, '');
-                        else if (fieldName === 'Bank Account Number') pickedNum = (ext.account_number || '').replace(/\D/g, '');
-                    }
-                    document.getElementById('ocrManualPickInput').value = pickedNum;
-
-                    if (isNomineeScan) {
-                        document.getElementById('prev_name').value = (ext.nominee_name || ext.name || '').toUpperCase();
-                        document.getElementById('prev_dob').value = ext.nominee_dob || ext.dob || '';
-                    } else {
-                        document.getElementById('prev_name').value = (ext.name || '').toUpperCase();
-                        document.getElementById('prev_dob').value = ext.dob || '';
-                        document.getElementById('prev_father').value = (ext.father_name || '').toUpperCase();
-                        document.getElementById('prev_hno').value = (ext.house_no || '').toUpperCase();
-                        document.getElementById('prev_village').value = (ext.village || '').toUpperCase();
-                        document.getElementById('prev_mandal').value = (ext.mandal || '').toUpperCase();
-                        document.getElementById('prev_district').value = (ext.district || '').toUpperCase();
-                    }
-                    return;
-                }
-            } catch (e) {}
-
-            document.getElementById('ocrStatusText').textContent = 'లోకల్ మెమొరీ-సేఫ్ మోడ్‌లో చదువుతోంది...';
-            let bitmap = null;
-            try {
-                bitmap = await createImageBitmap(file, { resizeWidth: 900, resizeQuality: 'high' });
-                const worker = await getSharedWorker();
-                await worker.setParameters({ tessedit_char_whitelist: isDigitOnlyField ? '0123456789 ' : '' });
-
-                let finalNumbers = [];
-                let extractedName = '';
-                let extractedDob = '';
-                let extractedAddr = { houseNo: '', village: '', mandal: '', district: '', fatherName: '' };
-
-                for (const angle of [0, 90]) {
-                    const canvas = buildProcessedCanvas(bitmap, angle);
-                    const ret = await worker.recognize(canvas);
-                    canvas.width = 0;
-                    canvas.height = 0;
-
-                    const rawText = (ret && ret.data && ret.data.text) ? ret.data.text : '';
-                    const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-
-                    if (!isDigitOnlyField) {
-                        const addr = parseAddressDetailsFromText(rawText);
-                        extractedAddr = {
-                            houseNo: extractedAddr.houseNo || addr.houseNo,
-                            village: extractedAddr.village || addr.village,
-                            mandal: extractedAddr.mandal || addr.mandal,
-                            district: extractedAddr.district || addr.district,
-                            fatherName: extractedAddr.fatherName || addr.fatherName
-                        };
-                    }
-                    if (!isAddressScan) {
-                        const nums = extractNumbersFromText(rawText, fieldName);
-                        if (nums.length > 0) finalNumbers = nums;
-                    }
-                    if (isBeneficiaryScan || isNomineeScan) {
-                        if (!extractedName) extractedName = extractNameAboveDob(lines);
-                        if (!extractedDob) extractedDob = extractDobFromLines(lines);
-                    }
-                    if (finalNumbers.length > 0 && (!(isBeneficiaryScan || isNomineeScan) || extractedName)) break;
-                }
-
-                if (bitmap && typeof bitmap.close === 'function') bitmap.close();
-                document.getElementById('ocrSpinner').style.display = 'none';
-                document.getElementById('ocrStatusBox').className = 'alert alert-success py-2 small mb-3';
-                document.getElementById('ocrStatusText').textContent = 'స్కాన్ పూర్తయింది!';
-
-                if (finalNumbers.length > 0) {
-                    document.getElementById('ocrManualPickInput').value = finalNumbers[0];
-                    if (finalNumbers.length > 1) {
-                        document.getElementById('ocrCandidatesSection').style.display = 'block';
-                        const listContainer = document.getElementById('ocrCandidatesList');
-                        finalNumbers.forEach(num => {
-                            const btn = document.createElement('button');
-                            btn.type = 'button';
-                            btn.className = 'btn btn-outline-primary candidate-chip fw-bold';
-                            btn.textContent = num;
-                            btn.onclick = () => { document.getElementById('ocrManualPickInput').value = num; };
-                            listContainer.appendChild(btn);
-                        });
-                    }
-                }
-
-                document.getElementById('prev_name').value = extractedName || '';
-                document.getElementById('prev_dob').value = extractedDob || '';
-                document.getElementById('prev_father').value = extractedAddr.fatherName || '';
-                document.getElementById('prev_hno').value = extractedAddr.houseNo || '';
-                document.getElementById('prev_village').value = extractedAddr.village || '';
-                document.getElementById('prev_mandal').value = extractedAddr.mandal || '';
-                document.getElementById('prev_district').value = extractedAddr.district || '';
-            } catch (err) {
-                if (bitmap && typeof bitmap.close === 'function') bitmap.close();
-                document.getElementById('ocrSpinner').style.display = 'none';
-                document.getElementById('ocrStatusBox').className = 'alert alert-danger py-2 small mb-3';
-                document.getElementById('ocrStatusText').textContent = 'స్కాన్ చేయడంలో సమస్య వచ్చింది.';
             }
-        }
 
+            document.getElementById('prev_name').value = ext.name || '';
+            document.getElementById('prev_dob').value = ext.dob || '';
+            document.getElementById('prev_father').value = ext.father_name || '';
+            document.getElementById('prev_hno').value = ext.house_no || '';
+            document.getElementById('prev_village').value = ext.village || '';
+            document.getElementById('prev_mandal').value = ext.mandal || '';
+            document.getElementById('prev_district').value = ext.district || '';
+        } else {
+            document.getElementById('ocrStatusBox').className = 'alert alert-danger py-2 small mb-3';
+            document.getElementById('ocrStatusText').textContent = res.message || 'స్కాన్ విఫలమైంది.';
+        }
+    } catch (err) {
+        document.getElementById('ocrSpinner').style.display = 'none';
+        document.getElementById('ocrStatusBox').className = 'alert alert-danger py-2 small mb-3';
+        document.getElementById('ocrStatusText').textContent = 'సర్వర్ కనెక్షన్ సమస్య. మళ్లీ ప్రయత్నించండి.';
+    }
+}
         function parsePreviewDobString(dobStr) {
             const clean = String(dobStr || '').trim();
             const dMatch = clean.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
