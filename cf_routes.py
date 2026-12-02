@@ -12,6 +12,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 import pandas as pd
 import requests
+from self_ocr_engine import run_self_ocr
 
 cf_bp = Blueprint('cf_bp', __name__, template_folder='templates')
 
@@ -2611,3 +2612,26 @@ def cf_merge_excel_sheets_download():
 
   except Exception as e:
     return f'ఎక్సెల్ మెర్జ్ చేయడంలో లోపం: {str(e)}', 500
+
+@cf_bp.route('/api/v1/extract-doc', methods=['POST'])
+def cf_self_extract_doc():
+    if not session.get('cf_logged_in'):
+        return jsonify({"status": "error", "message": "దయచేసి లాగిన్ అవ్వండి!"}), 401
+
+    if 'image' not in request.files:
+        return jsonify({"status": "error", "message": "ఫోటో అందలేదు."}), 400
+
+    file = request.files['image']
+    scan_type = request.form.get('scan_type', 'Aadhar Number')
+
+    try:
+        extracted = run_self_ocr(file.read(), scan_type=scan_type)
+        return jsonify({
+            "status": "success",
+            "extracted": extracted
+        })
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "message": f"OCR ప్రాసెసింగ్ లోపం: {str(e)}"
+        }), 500
