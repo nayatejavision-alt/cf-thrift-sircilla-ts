@@ -114,6 +114,7 @@ FILE_NAME_IFSC_MAPPING = {
 }
 
 # 🔑 CF పాస్‌వర్డ్స్ మ్యాపింగ్
+
 CF_PASSWORDS = {
     'NARESH': 'naresh@2026',
     'SATHISH': 'sathish@2026',
