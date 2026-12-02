@@ -14,3 +14,4 @@ docxtpl
 num2words
 supabase
 python-dotenv
+opencv-python-headless
