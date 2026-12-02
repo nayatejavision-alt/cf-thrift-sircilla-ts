@@ -320,7 +320,17 @@ AREA_CF_MAPPING = {
         'TEXTILEPARK',
         'TEXTILE PARK',
     ],
-    'KANAKARAJU': ['THADUR', 'MANDAPALLI', 'PEDDUR', 'PEDHUR','PEDDOOR','THADOOR','TADOOR','MANDEPALLI','MANDEPELLI'],
+    'KANAKARAJU': [
+        'THADUR',
+        'MANDAPALLI',
+        'PEDDUR',
+        'PEDHUR',
+        'PEDDOOR',
+        'THADOOR',
+        'TADOOR',
+        'MANDEPALLI',
+        'MANDEPELLI',
+    ],
     'MARKANDEYULU': [
         'ANANTHAPALLE',
         'BHOOPATHI NAGAR',
@@ -387,9 +397,9 @@ def _norm_col_key(text):
 
 def find_header_match(headers, candidates, allow_partial=True):
   """
-    హెడర్ జాబితాలో సరిపోయే కాలమ్‌ను సురక్షితంగా కనుగొంటుంది.
-    pd.Index వచ్చినా Ambiguous truth value ఎర్రర్ రాకుండా list గా మారుస్తుంది.
-    """
+  హెడర్ జాబితాలో సరిపోయే కాలమ్‌ను సురక్షితంగా కనుగొంటుంది.
+  pd.Index వచ్చినా Ambiguous truth value ఎర్రర్ రాకుండా list గా మారుస్తుంది.
+  """
   if headers is None or candidates is None:
     return None
 
@@ -583,9 +593,9 @@ def _resolve_bank_file_and_ifsc(
     ifsc_to_file_map=None,
 ):
   """
-    రో లో ఉన్న IFSC code, Bank Name, FILE NAME లేదా CF మ్యాపింగ్ ఆధారంగా
-    కచ్చితమైన FILE NAME, Bank Name, IFSC code, EMAIL ID లను నిర్ణయిస్తుంది.
-    """
+  రో లో ఉన్న IFSC code, Bank Name, FILE NAME లేదా CF మ్యాపింగ్ ఆధారంగా
+  కచ్చితమైన FILE NAME, Bank Name, IFSC code, EMAIL ID లను నిర్ణయిస్తుంది.
+  """
   if ifsc_to_file_map is None:
     ifsc_to_file_map = _build_ifsc_to_file_map(records_new)
 
@@ -2390,6 +2400,7 @@ def cf_bulk_upload_thrift():
         500,
     )
 
+
 # ==============================================================================
 # 6. DYNAMIC MULTI-SHEET EXCEL MERGER TOOL (PREVIEW + MERGE & DOWNLOAD)
 # ==============================================================================
@@ -2517,7 +2528,11 @@ def cf_merge_excel_sheets_download():
       seen_cols = {}
       for idx_c, col_val in enumerate(df_sheet.columns.tolist()):
         c_str = str(col_val).strip() if col_val is not None else ''
-        if not c_str or c_str.lower().startswith('unnamed:') or c_str.lower() == 'nan':
+        if (
+            not c_str
+            or c_str.lower().startswith('unnamed:')
+            or c_str.lower() == 'nan'
+        ):
           c_str = f'Column_{idx_c + 1}'
         if c_str in seen_cols:
           seen_cols[c_str] += 1
@@ -2613,25 +2628,29 @@ def cf_merge_excel_sheets_download():
   except Exception as e:
     return f'ఎక్సెల్ మెర్జ్ చేయడంలో లోపం: {str(e)}', 500
 
+
+# ==============================================================================
+# 7. SELF OCR API ENDPOINT
+# ==============================================================================
 @cf_bp.route('/api/v1/extract-doc', methods=['POST'])
 def cf_self_extract_doc():
-    if not session.get('cf_logged_in'):
-        return jsonify({"status": "error", "message": "దయచేసి లాగిన్ అవ్వండి!"}), 401
+  if not session.get('cf_logged_in'):
+    return (
+        jsonify({'status': 'error', 'message': 'దయచేసి లాగిన్ అవ్వండి!'}),
+        401,
+    )
 
-    if 'image' not in request.files:
-        return jsonify({"status": "error", "message": "ఫోటో అందలేదు."}), 400
+  if 'image' not in request.files:
+    return jsonify({'status': 'error', 'message': 'ఫోటో అందలేదు.'}), 400
 
-    file = request.files['image']
-    scan_type = request.form.get('scan_type', 'Aadhar Number')
+  file = request.files['image']
+  scan_type = request.form.get('scan_type', 'Aadhar Number')
 
-    try:
-        extracted = run_self_ocr(file.read(), scan_type=scan_type)
-        return jsonify({
-            "status": "success",
-            "extracted": extracted
-        })
-    except Exception as e:
-        return jsonify({
-            "status": "error",
-            "message": f"OCR ప్రాసెసింగ్ లోపం: {str(e)}"
-        }), 500
+  try:
+    extracted = run_self_ocr(file.read(), scan_type=scan_type)
+    return jsonify({'status': 'success', 'extracted': extracted})
+  except Exception as e:
+    return (
+        jsonify({'status': 'error', 'message': f'OCR ప్రాసెసింగ్ లోపం: {str(e)}'}),
+        500,
+    )
