@@ -14,3 +14,4 @@ opencv-python-headless
 Pillow
 rapidocr-onnxruntime
 onnxruntime
+
